@@ -123,6 +123,7 @@ export interface OrderItem {
   subtotal: number;
 }
 export interface Order {
+  statusPagBank?: string;
   id: number;
   usuarioId: number;
   dataPedido: string;

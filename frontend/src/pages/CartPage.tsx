@@ -7,6 +7,9 @@ import { Empty, ErrorState, Loading } from "../components/States";
 import { ApiError, api, type OrderInput } from "../services/api";
 import type { Address, AddressInput, Order } from "../types/api";
 import { money } from "../utils/format";
+import { encryptSandboxCard } from "../services/pagbank";
+
+const pagBankPublicKey = import.meta.env.VITE_PAGBANK_SANDBOX_PUBLIC_KEY?.trim();
 
 const emptyAddress: AddressInput = {
   apelido: "Casa",
@@ -22,6 +25,7 @@ const emptyAddress: AddressInput = {
 const UFS = ["MG", "SP", "RJ", "ES"];
 
 export function CartPage() {
+  const cardFields = useRef<HTMLFieldSetElement>(null);
   const removalDialog = useRef<HTMLDialogElement>(null);
   const [removal, setRemoval] = useState<{ message: string; confirm: () => void } | null>(null);
   const requestRemoval = (message: string, confirm: () => void) => {
@@ -152,7 +156,18 @@ export function CartPage() {
         return;
       }
       if (quote.revisaoVersao == null) throw new Error("A revisão venceu. Revise o pedido novamente.");
-      const order = await api.createOrder({ ...reviewedInput, revisaoVersao: quote.revisaoVersao, totalRevisado: Number(quote.total) });
+      const cartaoCriptografado = pagBankPublicKey && reviewedInput.formaPagamento === "CARTAO" && cardFields.current
+        ? await encryptSandboxCard(cardFields.current, pagBankPublicKey)
+        : undefined;
+      const order = await api.createOrder({ ...reviewedInput, revisaoVersao: quote.revisaoVersao, totalRevisado: Number(quote.total), cartaoCriptografado });
+      if (order.statusPagBank === "DECLINED") {
+        setReviewing(false);
+        setQuote(null);
+        setReviewedInput(null);
+        setMessage("Cartão recusado. Seu pedido não foi pago. Revise a sacola para tentar novamente.");
+        await refresh().catch(() => undefined);
+        return;
+      }
       // O servidor esvazia a sacola na mesma transação que cria o pedido.
       void refresh();
       navigate(`/pedidos?novo=${order.id}`);
@@ -412,9 +427,19 @@ export function CartPage() {
                 onChange={(event) => setPayment(event.target.value)}
               >
                 <option value="PIX">Pix simulado</option>
-                <option value="CARTAO">Cartão simulado</option>
+                <option value="CARTAO">{pagBankPublicKey ? "Cartão de teste PagBank" : "Cartão simulado"}</option>
               </select>
             </label>
+            {reviewing && payment === "CARTAO" && pagBankPublicKey && (
+              <fieldset ref={cardFields} className="checkout-section" disabled={ordering}>
+                <legend>Use apenas cartão fictício do sandbox</legend>
+                <label className="checkout-field">Titular <input name="cardHolder" required autoComplete="off" /></label>
+                <label className="checkout-field">Número <input name="cardNumber" required inputMode="numeric" autoComplete="off" /></label>
+                <label className="checkout-field">Mês <input name="cardMonth" required inputMode="numeric" maxLength={2} autoComplete="off" /></label>
+                <label className="checkout-field">Ano <input name="cardYear" required inputMode="numeric" maxLength={4} autoComplete="off" /></label>
+                <label className="checkout-field">CVV <input name="cardCode" type="password" required inputMode="numeric" maxLength={4} autoComplete="off" /></label>
+              </fieldset>
+            )}
           </div>
           <div className="summary-line">
             <span>Subtotal</span>

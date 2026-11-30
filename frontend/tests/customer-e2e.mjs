@@ -6,6 +6,7 @@ const base = process.env.QA_URL ?? 'http://127.0.0.1:5173'
 const email = process.env.QA_EMAIL ?? 'cliente@vitafortis.test'
 const password = process.env.QA_PASSWORD ?? 'Teste@123'
 const confirmOrder = process.env.CONFIRM_ORDER === '1'
+const kitName = process.env.QA_KIT_NAME ?? 'Kit Rotina Ativa'
 const output = process.env.QA_OUTPUT ?? '../output/customer-e2e'
 
 await mkdir(output, { recursive: true })
@@ -25,7 +26,7 @@ try {
   await page.waitForLoadState('networkidle').catch(() => undefined)
   if (await page.getByText('Sua sacola está vazia', { exact: true }).isVisible().catch(() => false)) {
     await page.goto(base + '/kits', { waitUntil: 'domcontentloaded' })
-    const add = page.getByRole('button', { name: /Adicionar Kit Rotina Ativa à sacola/i })
+    const add = page.getByRole('button', { name: `Adicionar ${kitName} à sacola`, exact: true })
     await add.waitFor()
     await add.click()
     await page.getByText(/adicionado|sacola/i).last().waitFor().catch(() => undefined)

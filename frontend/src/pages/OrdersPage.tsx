@@ -74,6 +74,7 @@ export function OrdersPage() {
 
   if (!user) return <Navigate to="/entrar" replace />
 
+  const newOrder = orders.find(order => String(order.id) === params.get('novo'))
   const products = (order: Order) => <div className="order-items">{order.itens.map(item =>
     <div className="order-product" key={item.id}>
       <img src={item.produtoImagemUrl || fallback} onError={fallbackImage} alt="" loading="lazy" />
@@ -84,7 +85,7 @@ export function OrdersPage() {
 
   return <div className="page container">
     <header className="page-header compact"><span className="eyebrow">Histórico de compras</span><h1>Meus pedidos</h1><p>Acompanhe os produtos, o pagamento, a forma de recebimento e cada atualização da compra.</p></header>
-    {params.get('novo') && <div className="success-banner" role="status"><CheckCircle2 /><div><strong>Pedido #{params.get('novo')} criado!</strong><span>O pedido aguarda a confirmação administrativa do pagamento simulado.</span></div></div>}
+    {newOrder && <div className="success-banner" role="status"><CheckCircle2 /><div><strong>Pedido #{newOrder.id} criado!</strong><span>{newOrder.statusPagamento === 'APROVADO' ? 'Pagamento aprovado.' : newOrder.statusPagamento === 'PENDENTE' ? 'Pagamento aguardando confirmação.' : `Pagamento ${titleCase(newOrder.statusPagamento)}.`}</span></div></div>}
     {detailError && <p className="commerce-feedback error" role="alert">{detailError}</p>}
     {loading ? <Loading /> : error ? <ErrorState message={error} retry={load} /> : !orders.length ? <><Empty title="Nenhum pedido ainda" text="Quando você finalizar sua primeira compra, ela aparecerá aqui." /><div className="center"><Link className="button primary" to="/catalogo">Ir ao catálogo</Link></div></> :
       <div className="order-list">{orders.map(order => <article className="order-card" key={order.id}>

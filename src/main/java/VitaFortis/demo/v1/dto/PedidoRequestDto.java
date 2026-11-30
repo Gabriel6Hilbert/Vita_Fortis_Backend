@@ -30,6 +30,9 @@ public class PedidoRequestDto {
 
     @NotBlank
     private String formaPagamento;
+    @jakarta.validation.constraints.Size(max = 8192)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String cartaoCriptografado;
 
     @jakarta.validation.constraints.DecimalMin("0.00")
     private java.math.BigDecimal totalRevisado;

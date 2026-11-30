@@ -1,7 +1,9 @@
 package VitaFortis.demo.v1.repository;
 
 import VitaFortis.demo.v1.entity.Pedido;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +17,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long>, org.sprin
     List<Pedido> findByDataPedidoBetween(LocalDateTime inicio, LocalDateTime fim);
     List<Pedido> findAllByCupomUtilizadoColaboradorIdOrderByDataPedidoDesc(Long colaboradorId);
     List<Pedido> findAllByCupomUtilizadoIdOrderByDataPedidoDesc(Long cupomId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Pedido p where p.id = :id")
+    Optional<Pedido> bloquearParaAtualizacao(@Param("id") Long id);
 
     @Query("select distinct p from Pedido p " +
             "left join fetch p.cupomUtilizado c left join fetch c.colaborador " +

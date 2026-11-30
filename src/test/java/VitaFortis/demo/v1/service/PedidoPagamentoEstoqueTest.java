@@ -33,6 +33,7 @@ class PedidoPagamentoEstoqueTest {
 
     @Test void pagamentoRecusadoNaoBaixaEstoque() {
         Pedido pedido = pedidoPendente();
+        when(pedidos.bloquearParaAtualizacao(1L)).thenReturn(Optional.of(pedido));
         when(pedidos.buscarComCupomEColaborador(1L)).thenReturn(Optional.of(pedido));
         when(pedidos.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -80,6 +81,7 @@ class PedidoPagamentoEstoqueTest {
 
     @Test void pagamentoConfirmadoBaixaEstoqueUmaUnicaVez() {
         Pedido pedido = pedidoPendente();
+        when(pedidos.bloquearParaAtualizacao(1L)).thenReturn(Optional.of(pedido));
         when(pedidos.buscarComCupomEColaborador(1L)).thenReturn(Optional.of(pedido));
         when(pedidos.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(produtos.debitarEstoque(10L, 2)).thenReturn(1);

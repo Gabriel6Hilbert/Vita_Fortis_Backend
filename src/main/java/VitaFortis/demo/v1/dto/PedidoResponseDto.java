@@ -26,6 +26,7 @@ public class PedidoResponseDto {
     private String formaPagamento;
     private String statusPagamento;
     private String referenciaPagamentoMascarada;
+    private String statusPagBank;
     private List<HistoricoStatusPedidoDto> historicoStatus;
     private BigDecimal cashbackColaborador;
     private Long revisaoVersao;

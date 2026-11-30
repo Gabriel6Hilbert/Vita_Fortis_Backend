@@ -1,0 +1,60 @@
+package VitaFortis.demo.v1.integration;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+/** Cliente da API Order para homologação. O total deve vir do pedido no servidor. */
+public final class PagBankSandboxClient {
+    private final RestClient http;
+
+    public PagBankSandboxClient(RestClient.Builder builder, String token) {
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("Token do sandbox PagBank ausente");
+        }
+        this.http = builder.baseUrl("https://sandbox.api.pagseguro.com")
+                .defaultHeaders(headers -> headers.setBearerAuth(token))
+                .build();
+    }
+
+    public JsonNode criarPix(String referencia, BigDecimal total, Cliente cliente) {
+        return criar(referencia, cliente, Map.of(
+                "amount", valor(total),
+                "payment_method", Map.of("type", "PIX")));
+    }
+
+    public JsonNode criarCartao(String referencia, BigDecimal total, Cliente cliente,
+                                 String cartaoCriptografado) {
+        if (cartaoCriptografado == null || cartaoCriptografado.isBlank()) {
+            throw new IllegalArgumentException("Cartão criptografado ausente");
+        }
+        return criar(referencia, cliente, Map.of(
+                "amount", valor(total),
+                "payment_method", Map.of("type", "CREDIT_CARD", "installments", 1,
+                        "capture", true, "card", Map.of("encrypted", cartaoCriptografado))));
+    }
+
+    private JsonNode criar(String referencia, Cliente cliente, Map<String, Object> cobranca) {
+        return http.post().uri("/orders")
+                .header("x-idempotency-key", referencia)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(Map.of("reference_id", referencia, "customer", cliente,
+                        "charges", List.of(cobranca)))
+                .retrieve().body(JsonNode.class);
+    }
+
+    private static Map<String, Object> valor(BigDecimal total) {
+        long centavos = total.movePointRight(2).longValueExact();
+        if (centavos <= 0) {
+            throw new IllegalArgumentException("Total do pedido deve ser positivo");
+        }
+        return Map.of("value", centavos, "currency", "BRL");
+    }
+
+    public record Cliente(String name, String email, String tax_id) {}
+}

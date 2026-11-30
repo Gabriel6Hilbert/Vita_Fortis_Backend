@@ -7,6 +7,7 @@ COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY frontend/ ./
+ARG VITE_PAGBANK_SANDBOX_PUBLIC_KEY
 RUN pnpm build
 
 
