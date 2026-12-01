@@ -12,6 +12,17 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class PagBankSandboxClientTest {
     @Test
+    void consultaChavePublicaSemRetornarToken() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var client = new PagBankSandboxClient(builder, "token-ficticio");
+        server.expect(requestTo("https://sandbox.api.pagseguro.com/public-keys/card"))
+                .andExpect(header("Authorization", "Bearer token-ficticio"))
+                .andRespond(withSuccess("{\"public_key\":\"chave-publica-qa\"}", MediaType.APPLICATION_JSON));
+        org.junit.jupiter.api.Assertions.assertEquals("chave-publica-qa", client.consultarChaveCartao());
+        server.verify();
+    }
+    @Test
     void enviaPixECartaoComValoresEmCentavos() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();

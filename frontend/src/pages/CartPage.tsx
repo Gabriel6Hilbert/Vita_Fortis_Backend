@@ -9,8 +9,6 @@ import type { Address, AddressInput, Order } from "../types/api";
 import { money } from "../utils/format";
 import { encryptSandboxCard } from "../services/pagbank";
 
-const pagBankPublicKey = import.meta.env.VITE_PAGBANK_SANDBOX_PUBLIC_KEY?.trim();
-
 const emptyAddress: AddressInput = {
   apelido: "Casa",
   cep: "",
@@ -54,6 +52,7 @@ export function CartPage() {
     "RETIRADA",
   );
   const [payment, setPayment] = useState("PIX");
+  const [pagBankPublicKey, setPagBankPublicKey] = useState<string>();
   const [addressError, setAddressError] = useState("");
   const [addressReload, setAddressReload] = useState(0);
   const [confirmationUncertain, setConfirmationUncertain] = useState(false);
@@ -145,6 +144,10 @@ export function CartPage() {
         formaPagamento: payment,
       };
       if (!reviewing || !quote || !reviewedInput) {
+        if (input.formaPagamento === "CARTAO") {
+          const config = await api.sandboxCardConfig();
+          setPagBankPublicKey(config.chavePublica);
+        }
         const result = await api.reviewOrder(input);
         setReviewedInput({ ...input, revisaoVersao: result.revisaoVersao });
         setQuote(result);
@@ -427,7 +430,7 @@ export function CartPage() {
                 onChange={(event) => setPayment(event.target.value)}
               >
                 <option value="PIX">Pix simulado</option>
-                <option value="CARTAO">{pagBankPublicKey ? "Cartão de teste PagBank" : "Cartão simulado"}</option>
+                <option value="CARTAO">Cartão</option>
               </select>
             </label>
             {reviewing && payment === "CARTAO" && pagBankPublicKey && (

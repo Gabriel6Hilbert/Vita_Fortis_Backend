@@ -112,18 +112,10 @@ public class PedidoService {
         if (criptograma == null || criptograma.isBlank()) {
             throw new IllegalArgumentException("Preencha os dados do cartão antes de confirmar.");
         }
-        if (pagBankToken == null || pagBankToken.isBlank()) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Sandbox de cartão indisponível.");
-        }
         String chave = java.util.UUID.nameUUIDFromBytes(
                 (carrinho.getId() + ":" + carrinho.getCriadoEm() + ":" + carrinho.getVersao())
                         .getBytes(StandardCharsets.UTF_8)).toString();
-        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5000);
-        factory.setReadTimeout(15000);
-        var cliente = new PagBankSandboxClient(org.springframework.web.client.RestClient.builder()
-                .requestFactory(factory), pagBankToken);
+        var cliente = clientePagBankSandbox();
         com.fasterxml.jackson.databind.JsonNode resposta;
         try {
             resposta = cliente.criarCartao(chave, pedido.getTotal(),
@@ -158,6 +150,28 @@ public class PedidoService {
         }
         dto.setStatusPagBank(status);
         return dto;
+    }
+
+    public String chavePublicaCartaoSandbox() {
+        if (!pagBankSandbox) return null;
+        try {
+            return clientePagBankSandbox().consultarChaveCartao();
+        } catch (org.springframework.web.client.RestClientException | IllegalStateException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_GATEWAY, "Chave de cartão de sandbox indisponível.");
+        }
+    }
+
+    private PagBankSandboxClient clientePagBankSandbox() {
+        if (pagBankToken == null || pagBankToken.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Sandbox de cartão indisponível.");
+        }
+        var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(15000);
+        return new PagBankSandboxClient(org.springframework.web.client.RestClient.builder()
+                .requestFactory(factory), pagBankToken);
     }
 
     @Transactional

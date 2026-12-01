@@ -12,6 +12,12 @@ import org.springframework.security.core.Authentication;
 public class PedidoController {
     private final PedidoService pedidos;
     public PedidoController(PedidoService pedidos) { this.pedidos = pedidos; }
+    @GetMapping("/cartao-sandbox")
+    public java.util.Map<String, String> cartaoSandbox(Authentication auth) {
+        if (auth == null) throw new org.springframework.security.access.AccessDeniedException("Autenticação necessária.");
+        String chave = pedidos.chavePublicaCartaoSandbox();
+        return chave == null ? java.util.Map.of() : java.util.Map.of("chavePublica", chave);
+    }
     @PostMapping("/revisao")
     public PedidoResponseDto revisar(@Valid @RequestBody PedidoRequestDto dto, Authentication auth) { return pedidos.revisar(dto, auth.getName()); }
     @PostMapping @ResponseStatus(org.springframework.http.HttpStatus.CREATED)

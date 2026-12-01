@@ -27,6 +27,16 @@ public final class PagBankSandboxClient {
                 "payment_method", Map.of("type", "PIX")));
     }
 
+    public String consultarChaveCartao() {
+        JsonNode resposta = http.get().uri("/public-keys/card")
+                .accept(MediaType.APPLICATION_JSON).retrieve().body(JsonNode.class);
+        String chave = resposta == null ? "" : resposta.path("public_key").asText();
+        if (chave.isBlank()) {
+            throw new IllegalStateException("Chave pública de cartão indisponível");
+        }
+        return chave;
+    }
+
     public JsonNode criarCartao(String referencia, BigDecimal total, Cliente cliente,
                                  String cartaoCriptografado) {
         if (cartaoCriptografado == null || cartaoCriptografado.isBlank()) {
