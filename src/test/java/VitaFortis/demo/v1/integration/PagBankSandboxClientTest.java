@@ -39,6 +39,8 @@ class PagBankSandboxClientTest {
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://sandbox.api.pagseguro.com/orders"))
                 .andExpect(header("x-idempotency-key", "cartao-2"))
+                .andExpect(jsonPath("$.items[0].quantity").value(1))
+                .andExpect(jsonPath("$.items[0].unit_amount").value(14990))
                 .andExpect(jsonPath("$.charges[0].payment_method.type").value("CREDIT_CARD"))
                 .andExpect(jsonPath("$.charges[0].payment_method.card.encrypted").value("criptograma-ficticio"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));

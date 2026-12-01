@@ -49,11 +49,15 @@ public final class PagBankSandboxClient {
     }
 
     private JsonNode criar(String referencia, Cliente cliente, Map<String, Object> cobranca) {
+        // Linha consolidada com o total já reconciliado, incluindo frete e descontos.
+        Map<String, Object> item = Map.of("reference_id", referencia,
+                "name", "Pedido VitaFortis", "quantity", 1,
+                "unit_amount", ((Map<?, ?>) cobranca.get("amount")).get("value"));
         return http.post().uri("/orders")
                 .header("x-idempotency-key", referencia)
                 .contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.APPLICATION_JSON)
-                .body(Map.of("reference_id", referencia, "customer", cliente,
+                .body(Map.of("reference_id", referencia, "customer", cliente, "items", List.of(item),
                         "charges", List.of(cobranca)))
                 .retrieve().body(JsonNode.class);
     }
