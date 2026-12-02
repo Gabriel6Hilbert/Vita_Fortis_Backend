@@ -124,6 +124,9 @@ export interface OrderItem {
 }
 export interface Order {
   statusPagBank?: string;
+  pagBankSandbox?: boolean;
+  pixCopiaECola?: string;
+  pixQrCodeUrl?: string;
   id: number;
   usuarioId: number;
   dataPedido: string;

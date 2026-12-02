@@ -192,6 +192,7 @@ export const api = {
   removeCoupon: (userId: number) => request<Cart>(`/carrinhos/${userId}/cupom`, { method: 'DELETE' }, true),
   reviewOrder: (body: OrderInput) => request<Order>('/pedidos/revisao', { method: 'POST', body: JSON.stringify(body) }, true),
   sandboxCardConfig: () => request<{ chavePublica?: string }>('/pedidos/cartao-sandbox'),
+  reconcileSandboxPayment: (id: number) => request<Order>(`/pedidos/${id}/conciliar`, { method: 'POST' }, true),
   createOrder: (body: OrderInput) => request<Order>('/pedidos', { method: 'POST', body: JSON.stringify(body) }, true),
   orders: (userId: number) => request<Order[]>(`/pedidos/usuario/${userId}`, {}, true),
   order: (id: number) => request<OrderDetail>(`/pedidos/${id}`, {}, true),

@@ -22,6 +22,10 @@ public class PedidoController {
     public PedidoResponseDto revisar(@Valid @RequestBody PedidoRequestDto dto, Authentication auth) { return pedidos.revisar(dto, auth.getName()); }
     @PostMapping @ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public PedidoResponseDto criar(@Valid @RequestBody PedidoRequestDto dto, Authentication auth) { return pedidos.criar(dto, auth.getName()); }
+    @PostMapping("/{id}/conciliar")
+    public PedidoResponseDto conciliar(@PathVariable Long id, Authentication auth) {
+        return pedidos.conciliarSandbox(id, auth.getName());
+    }
     @GetMapping("/usuario/{usuarioId}") public List<PedidoResponseDto> usuario(@PathVariable Long usuarioId, Authentication auth) { return pedidos.listarUsuario(usuarioId, auth.getName()); }
     @GetMapping("/{id}") public PedidoResponseDto acompanhar(@PathVariable Long id, Authentication auth) { return pedidos.acompanhar(id, auth.getName()); }
 }

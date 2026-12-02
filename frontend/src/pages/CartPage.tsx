@@ -167,13 +167,15 @@ export function CartPage() {
         setReviewing(false);
         setQuote(null);
         setReviewedInput(null);
-        setMessage("Cartão recusado. Seu pedido não foi pago. Revise a sacola para tentar novamente.");
+        setMessage(reviewedInput.formaPagamento === "CARTAO"
+          ? "Cartão recusado. Seu pedido não foi pago. Revise a sacola para tentar novamente."
+          : "Pix recusado. Seu pedido não foi pago. Revise a sacola para tentar novamente.");
         await refresh().catch(() => undefined);
         return;
       }
       // O servidor esvazia a sacola na mesma transação que cria o pedido.
       void refresh();
-      navigate(`/pedidos?novo=${order.id}`);
+      navigate(`/pedidos?novo=${order.id}`, { state: { checkoutOrder: order } });
     } catch (error) {
       if (confirming && error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
         setConfirmationUncertain(true);
@@ -429,7 +431,7 @@ export function CartPage() {
                 value={payment}
                 onChange={(event) => setPayment(event.target.value)}
               >
-                <option value="PIX">Pix simulado</option>
+                <option value="PIX">Pix</option>
                 <option value="CARTAO">Cartão</option>
               </select>
             </label>

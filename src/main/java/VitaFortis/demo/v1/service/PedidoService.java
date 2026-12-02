@@ -90,8 +90,8 @@ public class PedidoService {
         if (!pagBankSandbox && dto.getCartaoCriptografado() != null) {
             throw new IllegalArgumentException("O cartão de sandbox não está habilitado.");
         }
-        if (pagBankSandbox && "CARTAO".equals(pedido.getFormaPagamento())) {
-            return cobrarCartaoSandbox(pedido, carrinho, usuario, dto.getCartaoCriptografado());
+        if (pagBankSandbox) {
+            return cobrarSandbox(pedido, carrinho, usuario, dto.getCartaoCriptografado());
         }
         Pedido salvo = pedidos.save(pedido);
         PagamentoGateway.PagamentoPendente pagamento = pagamentos.iniciar(
@@ -103,13 +103,14 @@ public class PedidoService {
         return toDto(finalizado);
     }
 
-    private PedidoResponseDto cobrarCartaoSandbox(Pedido pedido, Carrinho carrinho, Usuario usuario,
+    private PedidoResponseDto cobrarSandbox(Pedido pedido, Carrinho carrinho, Usuario usuario,
                                                   String criptograma) {
         String cpf = somenteDigitos(usuario.getCpf());
         if (cpf == null || cpf.length() != 11) {
-            throw new IllegalArgumentException("Cadastre um CPF válido para pagar com cartão.");
+            throw new IllegalArgumentException("Cadastre um CPF válido para pagar pelo PagBank.");
         }
-        if (criptograma == null || criptograma.isBlank()) {
+        boolean pix = "PIX".equals(pedido.getFormaPagamento());
+        if (!pix && (criptograma == null || criptograma.isBlank())) {
             throw new IllegalArgumentException("Preencha os dados do cartão antes de confirmar.");
         }
         String chave = java.util.UUID.nameUUIDFromBytes(
@@ -118,8 +119,9 @@ public class PedidoService {
         var cliente = clientePagBankSandbox();
         com.fasterxml.jackson.databind.JsonNode resposta;
         try {
-            resposta = cliente.criarCartao(chave, pedido.getTotal(),
-                    new PagBankSandboxClient.Cliente(usuario.getNome(), usuario.getEmail(), cpf), criptograma);
+            var comprador = new PagBankSandboxClient.Cliente(usuario.getNome(), usuario.getEmail(), cpf);
+            resposta = pix ? cliente.criarPix(chave, pedido.getTotal(), comprador)
+                    : cliente.criarCartao(chave, pedido.getTotal(), comprador, criptograma);
         } catch (org.springframework.web.client.RestClientException e) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_GATEWAY, "Resultado do pagamento não confirmado.");
@@ -139,17 +141,63 @@ public class PedidoService {
         Pedido salvo = pedidos.save(pedido);
         PedidoResponseDto dto;
         if ("PAID".equals(status)) {
-            dto = alterarStatus(salvo, StatusCompra.PAGAMENTO_APROVADO, "Cartão pago no sandbox PagBank");
+            dto = alterarStatus(salvo, StatusCompra.PAGAMENTO_APROVADO, "Pagamento aprovado no sandbox PagBank");
             carrinhos.esvaziarAposPedido(carrinho);
         } else if ("DECLINED".equals(status)) {
-            dto = alterarStatus(salvo, StatusCompra.CANCELADO, "Cartão recusado no sandbox PagBank");
+            dto = alterarStatus(salvo, StatusCompra.CANCELADO, "Pagamento recusado no sandbox PagBank");
             carrinho.setAtualizadoEm(java.time.LocalDateTime.now());
         } else {
             carrinhos.esvaziarAposPedido(carrinho);
             dto = toDto(salvo);
         }
         dto.setStatusPagBank(status);
+        preencherPix(dto, cobranca);
         return dto;
+    }
+
+    @Transactional
+    public PedidoResponseDto conciliarSandbox(Long id, String email) {
+        Usuario usuario = usuarioAutenticado(email);
+        Pedido pedido = buscarParaAtualizacao(id);
+        if (!pedido.getUsuario().getId().equals(usuario.getId())) {
+            throw new AccessDeniedException("Acesso negado ao pedido");
+        }
+        if (!pagBankSandbox || !integradoPagBank(pedido)) {
+            throw new IllegalArgumentException("Pedido sem cobrança de sandbox PagBank.");
+        }
+        if (pedido.getStatusPagamento() != StatusPagamento.PENDENTE) return toDto(pedido);
+        com.fasterxml.jackson.databind.JsonNode cobranca;
+        try {
+            cobranca = clientePagBankSandbox().consultarCobranca(pedido.getReferenciaPagamento());
+        } catch (org.springframework.web.client.RestClientException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_GATEWAY, "Não foi possível consultar o pagamento.");
+        }
+        if (cobranca == null || !pedido.getReferenciaPagamento().equals(cobranca.path("id").asText())
+                || cobranca.path("amount").path("value").asLong(-1) != pedido.getTotal().movePointRight(2).longValueExact()
+                || !"BRL".equals(cobranca.path("amount").path("currency").asText())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_GATEWAY, "Resposta de pagamento não confirmada.");
+        }
+        String status = cobranca.path("status").asText();
+        PedidoResponseDto dto = switch (status) {
+            case "PAID" -> alterarStatus(pedido, StatusCompra.PAGAMENTO_APROVADO, "Pagamento conciliado no sandbox PagBank");
+            case "DECLINED", "CANCELED" -> alterarStatus(pedido, StatusCompra.CANCELADO, "Pagamento encerrado no sandbox PagBank");
+            default -> toDto(pedido);
+        };
+        dto.setStatusPagBank(status);
+        preencherPix(dto, cobranca);
+        return dto;
+    }
+
+    private static void preencherPix(PedidoResponseDto dto, com.fasterxml.jackson.databind.JsonNode cobranca) {
+        if (!"PIX".equals(dto.getFormaPagamento()) || !"PENDENTE".equals(dto.getStatusPagamento())) return;
+        var qr = cobranca.path("qr_code");
+        dto.setPixCopiaECola(qr.path("text").asText(null));
+        String id = qr.path("id").asText();
+        if (id.matches("QRCO_[a-fA-F0-9-]{36}")) {
+            dto.setPixQrCodeUrl("https://sandbox.api.pagseguro.com/qrcode/" + id + "/png");
+        }
     }
 
     public String chavePublicaCartaoSandbox() {
@@ -525,6 +573,7 @@ public class PedidoService {
         dto.setEnderecoMascarado(mascararEndereco(pedido.getEnderecoEntrega()));
         dto.setPrazoEntregaDias(pedido.getPrazoEntregaDias());
         dto.setFormaPagamento(pedido.getFormaPagamento());
+        dto.setPagBankSandbox(pagBankSandbox && integradoPagBank(pedido));
         dto.setStatusPagamento(pedido.getStatusPagamento().name());
         dto.setReferenciaPagamentoMascarada(mascararReferencia(pedido.getReferenciaPagamento()));
         dto.setHistoricoStatus(pedido.getHistoricoStatus().stream().map(historico ->

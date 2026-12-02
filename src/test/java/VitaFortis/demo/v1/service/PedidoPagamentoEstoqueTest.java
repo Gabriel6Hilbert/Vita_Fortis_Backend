@@ -4,6 +4,7 @@ import VitaFortis.demo.v1.entity.*;
 import VitaFortis.demo.v1.dto.*;
 import VitaFortis.demo.v1.enums.*;
 import VitaFortis.demo.v1.integration.PagamentoGateway;
+import VitaFortis.demo.v1.integration.PagBankSandboxClient;
 import VitaFortis.demo.v1.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,28 @@ class PedidoPagamentoEstoqueTest {
 
         verify(produtos, times(1)).debitarEstoque(10L, 2);
         verify(produtos, times(1)).alterarTotalVendido(10L, 2);
+        verify(cashback, times(1)).creditarPedido(pedido);
+    }
+
+    @Test void conciliaPixPagoUmaUnicaVez() throws Exception {
+        Pedido pedido = pedidoPendente();
+        pedido.setReferenciaPagamento("CHAR_teste");
+        when(usuarios.findByEmail("cliente@teste.com")).thenReturn(Optional.of(pedido.getUsuario()));
+        when(pedidos.bloquearParaAtualizacao(1L)).thenReturn(Optional.of(pedido));
+        when(pedidos.buscarComCupomEColaborador(1L)).thenReturn(Optional.of(pedido));
+        when(pedidos.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(produtos.debitarEstoque(10L, 2)).thenReturn(1);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pagBankSandbox", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pagBankToken", "token-ficticio");
+        var resposta = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                "{\"id\":\"CHAR_teste\",\"status\":\"PAID\",\"amount\":{\"value\":1000,\"currency\":\"BRL\"}}");
+        try (var clientes = mockConstruction(PagBankSandboxClient.class,
+                (cliente, contexto) -> when(cliente.consultarCobranca("CHAR_teste")).thenReturn(resposta))) {
+            assertEquals("APROVADO", service.conciliarSandbox(1L, "cliente@teste.com").getStatusPagamento());
+            assertEquals("APROVADO", service.conciliarSandbox(1L, "cliente@teste.com").getStatusPagamento());
+            assertEquals(1, clientes.constructed().size());
+        }
+        verify(produtos, times(1)).debitarEstoque(10L, 2);
         verify(cashback, times(1)).creditarPedido(pedido);
     }
 

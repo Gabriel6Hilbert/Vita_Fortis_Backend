@@ -37,6 +37,11 @@ public final class PagBankSandboxClient {
         return chave;
     }
 
+    public JsonNode consultarCobranca(String id) {
+        return http.get().uri("/charges/{id}", id)
+                .accept(MediaType.APPLICATION_JSON).retrieve().body(JsonNode.class);
+    }
+
     public JsonNode criarCartao(String referencia, BigDecimal total, Cliente cliente,
                                  String cartaoCriptografado) {
         if (cartaoCriptografado == null || cartaoCriptografado.isBlank()) {

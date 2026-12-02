@@ -4,7 +4,7 @@ Aplicacao completa da Vita Fortis: API em Spring Boot e interface React compilad
 
 ## Acompanhamento do projeto
 
-Para acompanhar tarefas, arquivos afetados, testes e pendencias pelo computador ou celular, comece pelo [Painel de acompanhamento](PAINEL_ACOMPANHAMENTO.md). Para solicitar uma mudanca pequena e controlada, use o [Modelo de pedido para IA](MODELO_PEDIDO_IA.md).
+Comece pelo [painel de acompanhamento](PAINEL_ACOMPANHAMENTO.md) para ver o estado do projeto e pela [matriz de requisitos](STATUS_CONSOLIDADO_V2.md) para conferir o escopo. O [mapa do repositório](MAPA_ARQUIVOS.md) indica onde ficam os principais componentes. Para solicitar uma mudança, use o [modelo de pedido](MODELO_PEDIDO_IA.md).
 
 Ao iniciar o Spring Boot, o site e a API ficam disponíveis no mesmo endereco:
 
@@ -89,8 +89,11 @@ Em seguida, substitua o conteudo de `src/main/resources/static` pelo conteudo ge
 - Retirada nao cobra frete.
 - Entrega exige um endereco cadastrado.
 - O frete local usa `vita-fortis.checkout.frete-fixo` e `vita-fortis.checkout.prazo-padrao-dias`.
-- `PagamentoLocalGateway` gera uma referencia segura para desenvolvimento. A integracao real com PagBank deve implementar `PagamentoGateway` quando as credenciais forem fornecidas.
-- Nenhum numero ou CVV de cartao e armazenado.
+- O gateway local atende ao modo simulado. No Render de teste, `PAGBANK_SANDBOX_ENABLED` habilita o PagBank sandbox e `PAGBANK_SANDBOX_TOKEN` autentica o backend. Guarde o token nas variáveis protegidas do serviço.
+- O cartão é criptografado no navegador pelo SDK oficial usando a chave pública consultada pelo backend. O pedido envia o criptograma sem persistir número ou CVV.
+- O Pix mostra QR Code e copia e cola no pedido pendente. O botão de consulta atualiza o estado a partir da cobrança obtida pelo backend. Webhook automático e estorno pós-aprovação ainda são pendências.
+- No frontend, use `pnpm test:catalog` para catálogo desktop e móvel e `pnpm test:three-roles-e2e` para o fluxo simulado de cliente, administração e colaborador em QA. Consulte o [guia de homologação](docs/guia-operacao-qa.md) antes de executar fluxos com gravação.
+- Capturas, relatórios gerados e dumps ficam em `output/` ou `frontend/output/` localmente. Os relatórios históricos de homologação em `docs/` apontam para as capturas no histórico do Git.
 
 ## Principais APIs adicionadas
 

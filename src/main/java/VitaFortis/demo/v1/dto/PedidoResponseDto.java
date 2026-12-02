@@ -27,6 +27,9 @@ public class PedidoResponseDto {
     private String statusPagamento;
     private String referenciaPagamentoMascarada;
     private String statusPagBank;
+    private String pixCopiaECola;
+    private String pixQrCodeUrl;
+    private boolean pagBankSandbox;
     private List<HistoricoStatusPedidoDto> historicoStatus;
     private BigDecimal cashbackColaborador;
     private Long revisaoVersao;
