@@ -359,7 +359,7 @@ function AdminPanel() {
     <div className="admin-shell">
       <aside className="admin-nav">
         <div>
-          <span>Vita Fortis</span>
+          <img className="surface-brand" src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="Vita Fortis" width="160" height="56" />
           <strong>Administração</strong>
         </div>
         {(

@@ -5634,11 +5634,24 @@ body {
   object-fit: cover;
   object-position: center;
 }
-.institutional-action {
+.button.institutional-action {
   min-width: 0;
-  padding-inline: 22px;
-  border-radius: 3px;
+  max-width: 100%;
+  padding: 14px clamp(20px, 4vw, 46px);
+  border: 2px solid var(--brand-yellow);
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
   box-shadow: none;
+  text-align: center;
+}
+.button.institutional-action:hover {
+  background: var(--brand-yellow);
+  color: var(--brand-ink);
+}
+.button.institutional-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
 }
 
 .footer {
@@ -5685,4 +5698,35 @@ body {
   .header .brand-official { width: 72px; height: 48px; }
   .footer-impact { min-height: 132px; }
   .footer-impact span { max-width: 9ch; }
+}
+
+.surface-brand {
+  display: block;
+  width: clamp(104px, 16vw, 160px);
+  height: 56px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+:is(.page-header, .discovery-hero-copy, .auth-visual, .directory-heading, .home-admin-heading) :is(h1, h2),
+.home-shortcuts-section strong {
+  font-family: "Manrope", sans-serif;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.auth-visual {
+  background: linear-gradient(146deg, #11110f 0 73%, #292925 73% 81%, var(--brand-yellow) 81%);
+}
+
+.product-card .product-image-wrap,
+.best-sellers-section .best-seller-item .product-card .product-image-wrap {
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.product-card .product-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }

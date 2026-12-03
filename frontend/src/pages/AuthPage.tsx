@@ -90,7 +90,7 @@ export function AuthPage() {
   const description = mode === 'login' ? 'Entre com os dados cadastrados na Vita Fortis.' : mode === 'register' ? 'Preencha seus dados para começar.' : mode === 'forgot' ? 'Informe seu e-mail e enviaremos um link seguro.' : 'O link é válido por 30 minutos e pode ser usado uma vez.'
 
   return <div className="auth-page">
-    <div className="auth-visual"><div><span className="eyebrow light">Vita Fortis</span><h1>Seu progresso merece companhia.</h1><p>Acesse pedidos, sacola e seus dados em um só lugar.</p></div></div>
+    <div className="auth-visual"><div><img className="surface-brand" src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="Vita Fortis" width="160" height="56" /><h1>Seu progresso merece companhia.</h1><p>Acesse pedidos, sacola e seus dados em um só lugar.</p></div></div>
     <section className="auth-card">
       <div className="auth-icon">{mode === 'forgot' ? <Mail /> : mode === 'reset' ? <RotateCcw /> : <LockKeyhole />}</div>
       <h2>{title}</h2><p>{description}</p>
