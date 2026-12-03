@@ -6,19 +6,18 @@ Estas regras valem para todo o repositório. O objetivo é manter cada alteraç�
 
 - E-commerce monolítico: Spring Boot 3.5.3 e Java 17 no backend; React, TypeScript e Vite no frontend; MySQL em execução normal e H2 nos testes.
 - O React é compilado e servido pelo Spring em `src/main/resources/static`; a fonte fica em `frontend/src`.
-- Documento funcional canônico: `STATUS_CONSOLIDADO_V2.md`. Relatórios anteriores são evidência histórica, não substitutos da matriz.
-- Arquitetura e papéis multiagente: `docs/agent-architecture.md`. Backlog técnico: `docs/technical-backlog.md`.
+- Estado atual e próximos passos: `README.md`. Consulte os requisitos e as evidências no link de histórico desse arquivo.
 
 ## Antes de editar
 
-1. Consulte `PAINEL_ACOMPANHAMENTO.md` quando a tarefa envolver estado do projeto e use `MAPA_ARQUIVOS.md` para localizar a área solicitada.
+1. Consulte o `README.md` para identificar o escopo, o estado do projeto e as pastas relevantes.
 2. Verifique `git status --short` e preserve alterações que já existiam.
 3. Informe ao usuário, antes da edição:
    - objetivo entendido;
    - arquivos que pretende abrir;
    - arquivos que pretende alterar;
    - testes que pretende executar.
-4. Comece somente pelos arquivos indicados no mapa. Amplie a leitura apenas quando uma dependência real exigir isso e explique a ampliação.
+4. Comece somente pelos arquivos da área solicitada. Amplie a leitura apenas quando uma dependência real exigir isso e explique a ampliação.
 5. Não faça varredura ampla do projeto quando o pedido indicar uma tela, endpoint, serviço ou requisito específico.
 
 ## Durante a alteração
@@ -62,7 +61,7 @@ As skills ficam em `.agents/skills`. Carregue apenas as aplicáveis à tarefa.
 
 ### Contexto mínimo
 
-- Consulte `MAPA_ARQUIVOS.md` antes de explorar o projeto e abra somente os arquivos relevantes indicados para a tarefa.
+- Consulte a estrutura descrita no `README.md` antes de explorar o projeto e abra somente os arquivos relevantes indicados para a tarefa.
 - Não releia documentos completos já analisados sem necessidade; retome por trechos, referências ou resumos quando forem suficientes.
 - Não carregue todas as skills em cada solicitação. Use apenas as exigidas pelo escopo e pelo risco.
 - Prefira resumos objetivos a logs, respostas e diffs extensos; amplie detalhes somente quando forem necessários para diagnóstico, auditoria ou decisão.
@@ -89,7 +88,7 @@ As skills ficam em `.agents/skills`. Carregue apenas as aplicáveis à tarefa.
 
 - O agente principal mantém o escopo, divide apenas tarefas independentes e consolida resultados.
 - Respeite os limites da política de execução econômica: nenhum subagente para tarefas simples, no máximo um para tarefas médias e até dois simultâneos para tarefas complexas. Não permita edição concorrente do mesmo arquivo.
-- Papéis disponíveis: `backend-java`, `frontend-react`, `database`, `qa-tester`, `security-reviewer` e `devops-release`, com limites definidos em `docs/agent-architecture.md`.
+- Papéis disponíveis: `backend-java`, `frontend-react`, `database`, `qa-tester`, `security-reviewer` e `devops-release`.
 - `qa-tester` e `security-reviewer` revisam de modo independente; não devem declarar aprovação sem evidência executada.
 - Subagentes são papéis de execução nativos da sessão, não serviços externos persistentes. Registre quais papéis foram realmente executados.
 
@@ -115,4 +114,4 @@ Ao terminar, separar claramente:
 - arquivos modificados;
 - publicação: feita ou não feita.
 
-Atualize `PAINEL_ACOMPANHAMENTO.md` somente quando a tarefa alterar o estado real do projeto. Propostas não devem aparecer como concluídas.
+Atualize `README.md` somente quando a tarefa alterar o estado real do projeto. Propostas não devem aparecer como concluídas.

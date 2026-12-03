@@ -3,7 +3,7 @@ name: requirements-traceability
 description: Rastrear RF, RN, RNF e RCP do Vita Fortis entre matriz canônica, código, testes, evidências e estado real sem inventar conclusão.
 ---
 
-1. Use `STATUS_CONSOLIDADO_V2.md` como fonte funcional principal e registre a data da revisão consultada.
+1. Use a matriz funcional no histórico indicado no `README.md` como referência e registre a data da revisão consultada.
 2. Para cada requisito, relacione implementação em banco/backend/API/frontend, testes pertinentes e evidência datada.
 3. Confronte a matriz com o código atual e mudanças posteriores; registre divergências em vez de sobrescrever a fonte.
 4. Classifique como concluído, parcial técnico ou depende do dono usando as definições da matriz.
