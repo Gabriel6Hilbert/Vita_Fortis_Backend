@@ -28,6 +28,23 @@ class HomologacaoFluxosIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired ProdutoRepository produtos;
+    @Autowired jakarta.persistence.EntityManager entityManager;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Test
+    void atualizarEstoqueMantemContextoDoPedido() {
+        var produto = produto();
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            var gerenciado = produtos.findById(produto.getId()).orElseThrow();
+            assertEquals(1, produtos.debitarEstoque(produto.getId(), 2));
+            assertEquals(1, produtos.alterarTotalVendido(produto.getId(), 2));
+            assertTrue(entityManager.contains(gerenciado), "A atualização em lote não deve desconectar a transação");
+            assertEquals(1, produtos.creditarEstoque(produto.getId(), 2));
+            assertTrue(entityManager.contains(gerenciado));
+        });
+        assertEquals(10, produtos.findById(produto.getId()).orElseThrow().getQuantidadeEstoque());
+    }
+
 
     @Test
     void cadastroAceitaCpfFormatadoERejeitaOMesmoCpfSemMascara() throws Exception {

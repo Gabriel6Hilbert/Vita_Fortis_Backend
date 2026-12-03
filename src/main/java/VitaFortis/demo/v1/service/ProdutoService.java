@@ -14,6 +14,8 @@ import VitaFortis.demo.v1.entity.MovimentacaoEstoque;
 import VitaFortis.demo.v1.entity.HistoricoImportacaoProduto;
 import VitaFortis.demo.v1.dto.MovimentacaoEstoqueDto;
 import VitaFortis.demo.v1.dto.HistoricoImportacaoProdutoDto;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -40,6 +42,9 @@ public class ProdutoService {
     private final MovimentacaoEstoqueRepository movimentacoes;
     private final CatalogoCadastroService cadastros;
     private final HistoricoImportacaoProdutoRepository historicoImportacoes;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public ProdutoService(ProdutoRepository produtoRepository, ProdutoMapper produtoMapper, MovimentacaoEstoqueRepository movimentacoes, CatalogoCadastroService cadastros, HistoricoImportacaoProdutoRepository historicoImportacoes) {
         this.produtoRepository = produtoRepository;
@@ -143,7 +148,9 @@ public class ProdutoService {
 
         Produto p = produtoRepository.findById(produtoId)
                 .orElseThrow(() -> new IllegalArgumentException("Produto nao encontrado"));
-       return produtoMapper.toResponseDto(produtoRepository.save(p));
+
+        entityManager.refresh(p);
+        return produtoMapper.toResponseDto(p);
     }
 
     @Transactional
@@ -156,8 +163,8 @@ public class ProdutoService {
         Produto p = produtoRepository.findById(produtoId)
                 .orElseThrow(() -> new IllegalArgumentException("Produto nao encontrado"));
 
-
-        return produtoMapper.toResponseDto(produtoRepository.save(p));
+        entityManager.refresh(p);
+        return produtoMapper.toResponseDto(p);
     }
 
     //BUSCAS PAGINADAS

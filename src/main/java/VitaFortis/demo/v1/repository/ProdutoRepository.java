@@ -15,7 +15,7 @@ public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpeci
     boolean existsByCodigoIgnoreCase(String codigo);
     Optional<Produto> findByCodigoIgnoreCase(String codigo);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("""
         update Produto p
            set p.quantidadeEstoque = p.quantidadeEstoque - :qtd,
@@ -27,7 +27,7 @@ public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpeci
     int debitarEstoque(Long id, int qtd);
 
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("""
             update Produto p
             set p.quantidadeEstoque = p.quantidadeEstoque + :qtd,
@@ -37,7 +37,7 @@ public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpeci
         """)
     int creditarEstoque(Long id, int qtd);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("update Produto p set p.totalVendido = greatest(0, p.totalVendido + :quantidade) where p.id = :id")
     int alterarTotalVendido(Long id, long quantidade);
 
