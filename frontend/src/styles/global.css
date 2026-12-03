@@ -5898,3 +5898,7 @@ body {
     color: var(--brand-yellow-light);
   }
 }
+.checkout-page .checkout-main > .cart-items { order: 0; }
+@media (max-width: 760px) {
+  .checkout-page .cart-item-price strong { display: block; }
+}
