@@ -91,19 +91,19 @@ export function CartPage() {
 
   if (loading && !cart)
     return (
-      <div className="page container">
+      <div className="page container checkout-page">
         <Loading />
       </div>
     );
   if (cartError && !cart)
     return (
-      <div className="page container">
+      <div className="page container checkout-page">
         <ErrorState message={cartError} retry={refresh} />
       </div>
     );
   if (!cart?.carrinhoItens.length)
     return (
-      <div className="page container">
+      <div className="page container checkout-page">
         <Empty
           title="Sua sacola está vazia"
           text="Explore o catálogo para encontrar produtos para seu objetivo."
@@ -232,10 +232,13 @@ export function CartPage() {
   const lookupCep=async()=>{const cep=newAddress.cep.replace(/\D/g,'');if(cep.length!==8){setCepStatus('Informe os 8 dígitos do CEP.');return}setCepStatus('Consultando CEP…');try{const response=await fetch(`https://viacep.com.br/ws/${cep}/json/`,{signal:AbortSignal.timeout(20_000)});if(!response.ok)throw new Error();const data=await response.json();if(data.erro)throw new Error();setNewAddress(current=>({...current,cep,logradouro:data.logradouro||current.logradouro,bairro:data.bairro||current.bairro,cidade:data.localidade||current.cidade,uf:data.uf||current.uf}));setCepStatus('Endereço localizado. Confira o número e os dados.') }catch{setCepStatus('CEP não encontrado. Confira e tente novamente.')}};
 
   return (
-    <div className="page container">
-      <header className="page-header compact">
-        <span className="eyebrow">Sua seleção</span>
+    <div className="page container checkout-page">
+      <header className="checkout-heading">
         <h1>Sacola e checkout</h1>
+        <a className="checkout-jump" href="#checkout-summary-title">
+          <span>{receiving === "ENTREGA" && !quote ? "Total sem frete" : "Total"} <strong>{money(quote?.total ?? cart.total ?? total)}</strong></span>
+          <span>Ver resumo <ArrowRight size={16} /></span>
+        </a>
       </header>
       <dialog className="cart-removal-dialog" ref={removalDialog} aria-labelledby="cart-removal-title" onClose={() => setRemoval(null)}>
         <h2 id="cart-removal-title">{removal?.message}</h2>
@@ -245,7 +248,9 @@ export function CartPage() {
         </form>
       </dialog>
       <form className="cart-layout" onSubmit={finish}>
-        <section className="cart-items">
+        <div className="checkout-main">
+        <section className="cart-items" aria-labelledby="checkout-items-title">
+          <h2 id="checkout-items-title">Itens da sacola</h2>
           {cart.carrinhoItens.map((original) => { const priced = quote?.itens.find(item => item.produtoId === original.produtoId); const item = priced ? { ...original, precoUnitario: priced.precoUnitario, subtotal: priced.subtotal } : original; return (
             <article className="cart-item" key={item.itemId}>
               <div className="cart-thumb">
@@ -309,19 +314,17 @@ export function CartPage() {
             <Trash2 size={16} /> {clearing ? "Limpando…" : "Limpar sacola"}
           </button>
         </section>
-        <aside className="summary">
-          <h2>Finalização</h2>
+        <section className="checkout-details" aria-labelledby="checkout-details-title">
+          <h2 id="checkout-details-title">Entrega e pagamento</h2>
           {reviewing && (
             <div className="review-alert">
               <strong>Revisão final</strong>
               <span>
-                Confira itens, entrega, pagamento, desconto e total. O pagamento
-                ficará pendente para confirmação administrativa.
+                Confira os dados e o total antes de confirmar.
               </span>
             </div>
           )}
           <div className="checkout-section">
-            <div className="review-alert"><strong>Pagamento simulado — ambiente de homologação</strong><span>Nenhum dado de cartão, CVV ou Pix real é coletado. A conciliação é responsabilidade do perfil ADMIN.</span></div>
             <label className="checkout-field">
               Como deseja receber?
               <select
@@ -436,16 +439,21 @@ export function CartPage() {
               </select>
             </label>
             {reviewing && payment === "CARTAO" && pagBankPublicKey && (
-              <fieldset ref={cardFields} className="checkout-section" disabled={ordering}>
-                <legend>Use apenas cartão fictício do sandbox</legend>
-                <label className="checkout-field">Titular <input name="cardHolder" required autoComplete="off" /></label>
-                <label className="checkout-field">Número <input name="cardNumber" required inputMode="numeric" autoComplete="off" /></label>
+              <fieldset ref={cardFields} className="checkout-card-fields" disabled={ordering}>
+                <legend>Dados do cartão</legend>
+                <p>Use apenas cartão fictício do sandbox.</p>
+                <label className="checkout-field checkout-card-wide">Titular <input name="cardHolder" required autoComplete="off" /></label>
+                <label className="checkout-field checkout-card-wide">Número <input name="cardNumber" required inputMode="numeric" autoComplete="off" /></label>
                 <label className="checkout-field">Mês <input name="cardMonth" required inputMode="numeric" maxLength={2} autoComplete="off" /></label>
                 <label className="checkout-field">Ano <input name="cardYear" required inputMode="numeric" maxLength={4} autoComplete="off" /></label>
                 <label className="checkout-field">CVV <input name="cardCode" type="password" required inputMode="numeric" maxLength={4} autoComplete="off" /></label>
               </fieldset>
             )}
           </div>
+        </section>
+        </div>
+        <aside className="summary" aria-labelledby="checkout-summary-title">
+          <h2 id="checkout-summary-title">Resumo do pedido</h2>
           <div className="summary-line">
             <span>Subtotal</span>
             <strong>{money(quote?.subtotal ?? cart.subtotal ?? total)}</strong>
