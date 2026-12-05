@@ -5908,3 +5908,16 @@ body {
 @media (max-width: 760px) {
   .checkout-page .cart-item-price strong { display: block; }
 }
+.home-background-transition {
+  height: clamp(26px, 4.5vw, 64px);
+  background: linear-gradient(to bottom, var(--transition-from), var(--transition-to));
+}
+.home-background-transition[data-from="yellow"] { --transition-from: transparent; }
+.home-background-transition[data-to="yellow"] { --transition-to: transparent; }
+.home-background-transition[data-from="black"] { --transition-from: var(--brand-black); }
+.home-background-transition[data-to="black"] { --transition-to: var(--brand-black); }
+.home-background-transition[data-from="charcoal"] { --transition-from: var(--brand-charcoal); }
+.home-background-transition[data-to="charcoal"] { --transition-to: var(--brand-charcoal); }
+
+:is(.best-sellers-section, .function-section):has(+ .home-background-transition) { border-bottom: 0; }
+.home-background-transition + :is(.best-sellers-section, .function-section) { border-top: 0; }

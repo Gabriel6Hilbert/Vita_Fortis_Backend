@@ -17,6 +17,18 @@ const functionLines = [
   ['Corpo & Mente','/catalogo?objetivos=SAUDE_E_BEM_ESTAR','/assets/imagens/objetivos/saude-bem-estar.webp','Exercício de equilíbrio e bem-estar'],
   ['Pele & Beleza','/catalogo?busca=colageno','/assets/imagens/pilates.jpg','Rotina de cuidado, equilíbrio e beleza'],
 ]
+const sectionBackground: Record<HomeSection['chave'], string | undefined> = {
+  HERO: undefined,
+  OBJETIVOS: 'yellow',
+  OFERTAS: 'yellow',
+  MAIS_VENDIDOS: 'black',
+  DESTAQUES: 'yellow',
+  VIDEO: 'charcoal',
+  LINHAS: 'black',
+  ATALHOS: 'yellow',
+  INSTITUCIONAL: undefined,
+}
+
 const byKey=(sections:HomeSection[],key:HomeSection['chave'])=>sections.find(section=>section.chave===key)
 async function sectionProducts(section: HomeSection | undefined, dynamicFilters: Record<string, string | number | boolean>) {
   if (!section?.ativa) return []
@@ -48,5 +60,14 @@ export function HomePage(){
     case'ATALHOS':return <section key={section.chave} className="section container home-shortcuts-section"><div className="shortcut-grid"><Link to="/novidades"><Sparkles/><strong>Novidades</strong><span>Conheça os lançamentos</span></Link><Link to="/kits"><Leaf/><strong>Kits</strong><span>Combinações para sua rotina</span></Link><Link to="/ofertas"><ArrowRight/><strong>Ofertas</strong><span>Condições especiais</span></Link><Link to="/marcas"><ShieldCheck/><strong>Marcas</strong><span>Encontre suas preferidas</span></Link></div></section>
     case'INSTITUCIONAL':return <section key={section.chave} className="home-institutional" aria-labelledby="home-institutional-title"><img src={section.mediaUrl||homeContent.institutional.image} onError={event=>{event.currentTarget.src=homeContent.institutional.image}} alt="" width="1920" height="800" loading="lazy" decoding="async"/><span className="home-institutional-shade" aria-hidden="true"/><div className="container home-institutional-content"><span className="eyebrow light">{homeContent.institutional.eyebrow}</span><h2 id="home-institutional-title">{section.titulo||homeContent.institutional.statement}</h2>{section.subtitulo&&<p>{section.subtitulo}</p>}<Link className="button institutional-action" to={homeContent.institutional.linkTo}>Conheça a Vita Fortis</Link></div></section>
   }}
-  return <>{sections.filter(section=>section.ativa).sort((a,b)=>a.ordem-b.ordem).map(section=><Fragment key={section.chave}>{renderSection(section)}</Fragment>)}</>
+  const visibleSections = sections.filter(section => section.ativa).sort((a, b) => a.ordem - b.ordem)
+  return <>{visibleSections.map((section, index) => {
+    const previous = visibleSections[index - 1]
+    const from = previous && sectionBackground[previous.chave]
+    const to = sectionBackground[section.chave]
+    return <Fragment key={section.chave}>
+      {from && to && from !== to && <div className="home-background-transition" data-from={from} data-to={to} aria-hidden="true" />}
+      {renderSection(section)}
+    </Fragment>
+  })}</>
 }
