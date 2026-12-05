@@ -20,10 +20,10 @@ const functionLines = [
 const sectionBackground: Record<HomeSection['chave'], string | undefined> = {
   HERO: undefined,
   OBJETIVOS: 'yellow',
-  OFERTAS: 'yellow',
+  OFERTAS: 'black',
   MAIS_VENDIDOS: 'black',
-  DESTAQUES: 'yellow',
-  VIDEO: 'charcoal',
+  DESTAQUES: 'black',
+  VIDEO: 'black',
   LINHAS: 'black',
   ATALHOS: 'yellow',
   INSTITUCIONAL: undefined,
@@ -67,7 +67,9 @@ export function HomePage(){
     const to = sectionBackground[section.chave]
     return <Fragment key={section.chave}>
       {from && to && from !== to && <div className="home-background-transition" data-from={from} data-to={to} aria-hidden="true" />}
-      {renderSection(section)}
+      {['OFERTAS', 'MAIS_VENDIDOS', 'DESTAQUES', 'VIDEO'].includes(section.chave)
+        ? <div className="home-gold-stage" data-section={section.chave}>{renderSection(section)}</div>
+        : renderSection(section)}
     </Fragment>
   })}</>
 }

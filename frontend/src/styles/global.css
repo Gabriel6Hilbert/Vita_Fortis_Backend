@@ -5920,3 +5920,61 @@ body {
 
 :is(.best-sellers-section, .function-section):has(+ .home-background-transition) { border-bottom: 0; }
 .home-background-transition + :is(.best-sellers-section, .function-section) { border-top: 0; }
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: #b49a42 #191917;
+}
+@media (forced-colors: active) {
+  :root { scrollbar-width: auto; scrollbar-color: auto; }
+}
+
+.home-gold-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  color: #fff;
+  background:
+    linear-gradient(122deg, #ffffff09 0 12%, transparent 12% 19%, #ffffff06 19% 23%, transparent 23%),
+    radial-gradient(ellipse at 104% 82%, #f2c600c9, #99750048 19%, transparent 46%),
+    radial-gradient(ellipse at -5% 12%, #dba900b0, transparent 38%),
+    var(--brand-black);
+}
+.home-gold-stage:nth-child(even) {
+  background:
+    linear-gradient(122deg, #ffffff09 0 12%, transparent 12% 19%, #ffffff06 19% 23%, transparent 23%),
+    radial-gradient(ellipse at -7% 80%, #f2c600be, #99750048 19%, transparent 45%),
+    radial-gradient(ellipse at 104% 18%, #b68a0099, transparent 38%),
+    var(--brand-black);
+}
+.home-gold-stage::before,
+.home-gold-stage::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: clamp(120px, 24vw, 420px);
+  height: 24%;
+  border: 1px solid #f2c60070;
+  border-radius: 12px;
+  transform: skewX(-32deg);
+  pointer-events: none;
+}
+.home-gold-stage::before { top: 7%; left: -12%; }
+.home-gold-stage::after { bottom: 8%; right: -12%; }
+.home-gold-stage > :is(.best-sellers-section, .home-video-section) { background: transparent; border: 0; }
+.home-gold-stage .section-heading :is(h2, .text-link) { color: #fff; }
+.home-gold-stage .section-heading .eyebrow { color: var(--brand-yellow-light); }
+.home-gold-stage :is(.section-heading p, .empty-inline) { color: #dad7c9; }
+.home-gold-stage .section-heading h2::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 2px;
+  margin-top: 10px;
+  background: linear-gradient(to right, var(--brand-yellow), transparent);
+}
+.home-gold-stage .product-card { border-color: #b89619; }
+
+@media (max-width: 760px) {
+  .home-gold-stage::before { left: -100px; }
+  .home-gold-stage::after { right: -100px; }
+}
