@@ -5633,7 +5633,7 @@ body {
   object-fit: cover;
   object-position: center;
 }
-.button.institutional-action {
+.footer-impact .institutional-action {
   min-width: 0;
   max-width: 100%;
   padding: 14px clamp(20px, 4vw, 46px);
@@ -5644,11 +5644,11 @@ body {
   box-shadow: none;
   text-align: center;
 }
-.button.institutional-action:hover {
+.footer-impact .institutional-action:hover {
   background: var(--brand-yellow);
   color: var(--brand-ink);
 }
-.button.institutional-action:focus-visible {
+.footer-impact .institutional-action:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 4px;
 }

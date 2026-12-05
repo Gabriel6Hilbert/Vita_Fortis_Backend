@@ -49,6 +49,7 @@ export function Layout() {
         <img src="/assets/imagens/logo-vita-fortis-brand.webp" alt="Vita Fortis" width="1390" height="900" loading="lazy" />
       </span>
       <p className="footer-impact-motto">#SOMOS TODOS<br /> FORTIS</p>
+      <Link className="button institutional-action" to="/sobre">Conheça a Vita Fortis</Link>
     </div><div className="container footer-grid"><div><img src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="Vita Fortis Suplementos" width="190" height="64" /><p>{store?.descricao || 'Suplementos para sua evolução, com escolhas mais simples e conscientes.'}</p></div><div><h3>A marca</h3><Link to="/catalogo">Catálogo</Link><Link to="/sobre">Sobre nós</Link><Link to="/favoritos">Favoritos</Link></div><div><h3>Ajuda e políticas</h3><Link to="/contato">Fale conosco</Link><Link to="/faq">Perguntas frequentes</Link><Link to="/politica-de-privacidade">Privacidade</Link><Link to="/politica-de-cookies">Cookies</Link><Link to="/termos-de-uso-e-compra">Termos de compra</Link><Link to="/entrega-e-retirada">Entrega e retirada</Link><Link to="/trocas-devolucoes-e-arrependimento">Trocas e devoluções</Link></div><div><h3>Atendimento</h3><p>{store?.telefone || 'Telefone em atualização'}</p><p>{store?.email || 'E-mail em atualização'}</p><p>Av. Waldyr Soeiro Emrich, N°5230 - Olaria, Belo Horizonte - MG, 30660-560</p></div></div><div className="container copyright">© {new Date().getFullYear()} Vita Fortis.</div></footer>
   </div>
 }
