@@ -4849,8 +4849,7 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: saturate(.78) contrast(1.04);
-  transition: transform 450ms var(--home-ease), filter 300ms var(--home-ease);
+  transition: transform 450ms var(--home-ease);
 }
 .function-card:nth-child(1) img { object-position: 48% center; }
 .function-card:nth-child(2) img { object-position: 55% center; }
@@ -4880,7 +4879,7 @@ body {
 }
 .function-card i svg { width: 18px; }
 .function-card:hover { border-color: var(--brand-yellow); }
-.function-card:hover img { filter: saturate(1) contrast(1.04); transform: scale(1.045); }
+.function-card:hover img { transform: scale(1.045); }
 .function-card:hover i { color: var(--brand-black); background: var(--brand-yellow); transform: translateX(5px); }
 .function-card:focus-visible { outline: 3px solid var(--brand-yellow); outline-offset: 5px; }
 
