@@ -1,4 +1,4 @@
-CREATE TABLE configuracao_atendimento (
+CREATE TABLE IF NOT EXISTS configuracao_atendimento (
     id INT NOT NULL PRIMARY KEY,
     whatsapp VARCHAR(15) NOT NULL,
     telefone VARCHAR(15) NOT NULL,
