@@ -11,11 +11,11 @@ import type { HomeGoal, HomeSection, Product } from '../types/api'
 const goalImages = ['/assets/imagens/objetivos-vita/emagrecer.png','/assets/imagens/objetivos-vita/ganhar-massa.png','/assets/imagens/objetivos-vita/performance.png','/assets/imagens/objetivos-vita/bem-estar.png']
 const defaultGoals:HomeGoal[]=goals.map(([chave,titulo],index)=>({chave:chave as HomeGoal['chave'],titulo,imagemUrl:goalImages[index],textoAlternativo:`Imagem do objetivo ${titulo}`,ordem:(index+1)*10,ativo:true}))
 const functionLines = [
-  ['Esporte & Fitness','/catalogo?objetivos=GANHO_DE_MASSA','/assets/imagens/objetivos/ganho-massa.webp','Treino de força e ganho de massa'],
-  ['Snacks Proteicos','/catalogo?busca=snack','/assets/imagens/objetivos/emagrecimento.webp','Rotina ativa e alimentação equilibrada'],
-  ['Alta Performance','/catalogo?objetivos=PERFORMANCE','/assets/imagens/objetivos/performance.webp','Atividade esportiva de alta performance'],
-  ['Corpo & Mente','/catalogo?objetivos=SAUDE_E_BEM_ESTAR','/assets/imagens/objetivos/saude-bem-estar.webp','Exercício de equilíbrio e bem-estar'],
-  ['Pele & Beleza','/catalogo?busca=colageno','/assets/imagens/pilates.jpg','Rotina de cuidado, equilíbrio e beleza'],
+  ['Esporte & Fitness','/catalogo?objetivos=GANHO_DE_MASSA','/assets/imagens/musculacao.webp','Treino de musculação'],
+  ['Snacks Proteicos','/catalogo?busca=snack','/assets/imagens/corrida.jpg','Prática de corrida'],
+  ['Alta Performance','/catalogo?objetivos=PERFORMANCE','/assets/imagens/hero-performance-mobile.webp','Treino de alta performance'],
+  ['Corpo & Mente','/catalogo?objetivos=SAUDE_E_BEM_ESTAR','/assets/imagens/pilates.jpg','Exercício de Pilates'],
+  ['Pele & Beleza','/catalogo?busca=colageno','/assets/imagens/banner-foto-1.jpg','Foto de produto da campanha Vita Fortis'],
 ]
 const byKey=(sections:HomeSection[],key:HomeSection['chave'])=>sections.find(section=>section.chave===key)
 async function sectionProducts(section:HomeSection|undefined,dynamicFilters:Record<string,string|number|boolean>){const limit=Math.max(1,Math.min(20,section?.limite??4));if(section?.modo==='MANUAL'&&section.produtoIds.length){const selected=await Promise.all(section.produtoIds.slice(0,limit).map(id=>api.product(String(id)).catch(()=>null)));return selected.filter((product):product is Product=>Boolean(product))}return(await api.products({...dynamicFilters,tamanho:limit})).content}
