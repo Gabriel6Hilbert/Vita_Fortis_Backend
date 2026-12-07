@@ -9,12 +9,23 @@ try {
     await page.route('**/api/v1/**', route => {
       const path = new URL(route.request().url()).pathname
       return route.fulfill({ json: path.endsWith('/atendimento') ? {
-        whatsapp: '5531988987188', telefone: '5531988987188', email: '',
-        horario: 'Segunda a sexta, horário de teste', mensagem: '', whatsappAtivo: true, telefoneAtivo: true, emailAtivo: false,
-      } : [] })
+        whatsapp: '5531988987188', telefone: '5531988987188', email: 'atendimento@vitafortis.com.br',
+        horario: 'Segunda a sexta, horário de teste', mensagem: '', whatsappAtivo: true, telefoneAtivo: true, emailAtivo: true,
+      } : path.endsWith('/loja') ? { email: 'lojavitafortis@gmail.com' } : [] })
     })
     await page.goto((process.env.QA_URL || 'http://127.0.0.1:5196') + '/central-de-atendimento')
     await page.getByRole('heading', { name: 'Como podemos ajudar você?' }).waitFor()
+    if (width === 390) await page.getByRole('button', { name: 'Abrir menu' }).click()
+    await page.locator('nav#main-navigation').getByRole('link', { name: 'Políticas da loja' }).click()
+    await page.getByRole('heading', { name: 'Políticas da Vita Fortis' }).waitFor()
+    assert.equal(await page.locator('.legal-index a').count(), 5)
+    await page.goto((process.env.QA_URL || 'http://127.0.0.1:5196') + '/central-de-atendimento')
+    await page.locator('.sac-channels').getByRole('link', { name: 'atendimento@vitafortis.com.br', exact: true }).waitFor()
+    await page.locator('.sac-channels').getByRole('link', { name: 'lojavitafortis@gmail.com', exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Consultar todas as políticas da loja' }).click()
+    await page.getByRole('heading', { name: 'Políticas da Vita Fortis' }).waitFor()
+    assert.equal(await page.locator('.legal-index a').count(), 5)
+    await page.goto((process.env.QA_URL || 'http://127.0.0.1:5196') + '/central-de-atendimento')
     let testedReasons = 0
     for (const index of [0, 1, 2, 3, 4, 5]) {
       await page.locator('.sac-topic').nth(index).click()

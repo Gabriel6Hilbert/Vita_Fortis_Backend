@@ -26,6 +26,7 @@ export function ContactPage() {
   </header><div className="contact-grid">
     <article><MapPin/><h2>Loja</h2><p>{store?.endereco || 'Endereço em atualização'}</p></article>
     {support?.emailAtivo && support.email && <article><Mail/><h2>E-mail</h2><a href={`mailto:${support.email}`}>{support.email}</a></article>}
+    {support?.emailAtivo && store?.email && store.email !== support.email && <article><Mail/><h2>E-mail adicional</h2><a href={`mailto:${store.email}`}>{store.email}</a></article>}
     {support?.telefoneAtivo && support.telefone && <article><CheckCircle2/><h2>Telefone</h2><a href={`tel:+${support.telefone.replace(/\D/g, '')}`}>{support.telefone}</a><p>{support.horario}</p></article>}
   </div></div>
 }

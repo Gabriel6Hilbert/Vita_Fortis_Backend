@@ -14,7 +14,7 @@ public class AtendimentoService {
 
     public AtendimentoService(ConfiguracaoAtendimentoRepository configuracoes,
                               @Value("${vitafortis.loja.telefone:}") String telefone,
-                              @Value("${vitafortis.loja.email:}") String email) {
+                              @Value("${vitafortis.atendimento.email:${vitafortis.loja.email:}}") String email) {
         this.configuracoes = configuracoes;
         String numero = telefone.replaceAll("[^0-9]", "");
         if (numero.length() == 10 || numero.length() == 11) numero = "55" + numero;

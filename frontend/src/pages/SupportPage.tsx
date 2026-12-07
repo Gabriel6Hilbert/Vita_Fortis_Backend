@@ -5,7 +5,7 @@ import { useAuth } from '../app/AuthContext'
 import { ErrorState, Loading } from '../components/States'
 import { faq, hasSensitiveText, orderFields, suggestedReasons, supportMessage, topics } from '../data/support'
 import { getSupportOrders, getSupportSettings, type SupportOrder } from '../services/support'
-import { ApiError } from '../services/api'
+import { api, ApiError } from '../services/api'
 import '../styles/support.css'
 
 function useSupportData<T>(load: () => Promise<T>, enabled = true) {
@@ -32,6 +32,7 @@ export function SupportPage() {
 function SupportForm({ signedIn, initialOrder }: { signedIn: boolean; initialOrder: string }) {
   const location = useLocation()
   const channels = useSupportData(getSupportSettings)
+  const store = useSupportData(api.store)
   const [topicIndex, setTopicIndex] = useState<number | null>(null)
   const [reason, setReason] = useState('')
   const [orderId, setOrderId] = useState(initialOrder)
@@ -104,10 +105,13 @@ function SupportForm({ signedIn, initialOrder }: { signedIn: boolean; initialOrd
           : <small>Atendimento telefônico indisponível.</small>}
         {settings.horario && <p className="sac-hours"><b>Horário de atendimento</b>{settings.horario}</p>}
         {email && <a href={'mailto:' + email} className="sac-link"><Mail size={17} /> {email}</a>}
+        {settings.emailAtivo && store.value?.email && store.value.email !== email &&
+          <a href={'mailto:' + store.value.email} className="sac-link"><Mail size={17} /> {store.value.email}</a>}
         {!wa && <small>WhatsApp indisponível.</small>}
       </>}
     </aside></div>
     <section id="faq" className="sac-faq"><h2>Perguntas frequentes</h2>
+      <Link className="sac-link" to="/politicas">Consultar todas as políticas da loja</Link>
       {faq.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={18} /></summary><p>{answer}</p></details>)}</section>
   </div>
 }

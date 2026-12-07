@@ -22,7 +22,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:atendimento;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:atendimento;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "vitafortis.atendimento.email=atendimento@vitafortis.com.br",
+        "vitafortis.loja.email=lojavitafortis@gmail.com"
+})
 @AutoConfigureMockMvc
 @Transactional
 class AtendimentoIntegrationTest {
@@ -36,6 +40,15 @@ class AtendimentoIntegrationTest {
     @Autowired ObjectMapper mapper;
     @Autowired UsuarioRepository usuarios;
     @Autowired PedidoRepository pedidos;
+
+    @Test
+    void suporteEContatoAdicionalUtilizamSeusEnderecos() throws Exception {
+        mvc.perform(get(SAC)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("atendimento@vitafortis.com.br"))
+                .andExpect(jsonPath("$.emailAtivo").value(true));
+        mvc.perform(get("/api/v1/loja")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("lojavitafortis@gmail.com"));
+    }
 
     @Test
     void canaisPublicosRefletemConfiguracaoPersistida() throws Exception {
