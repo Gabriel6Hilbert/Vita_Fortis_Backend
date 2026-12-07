@@ -83,7 +83,7 @@ const csrfToken = (): Promise<CsrfToken> => {
   return csrfTokenPromise
 }
 
-const request = async <T>(path: string, init: RequestInit = {}, authenticated = false): Promise<T> => {
+export const request = async <T>(path: string, init: RequestInit = {}, authenticated = false): Promise<T> => {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')

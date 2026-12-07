@@ -20,6 +20,14 @@ E-commerce em React e Spring Boot com MySQL. [Loja de homologação no Render](h
 | **PagBank** — localizar no sandbox a tentativa anterior ao ajuste do HTTP 500. Webhook autenticado e devolução pelo provedor continuam pendentes. | Revisar em 05/12 e registrar o que ficar fora do fechamento. |
 | **Carrinho e aceite** — repetir o fluxo de compra e observar o bloqueio de banco registrado anteriormente. Nove consultas concorrentes posteriores retornaram HTTP 200. | 05/12, junto da validação final. |
 
+## Central de Atendimento — implementação local de 06/12/2026
+
+A rota `/central-de-atendimento` reúne 16 motivos em seis categorias, FAQ expansível, revisão de mensagem para WhatsApp e canais telefônico/e-mail. Menu, rodapé, conta, detalhes e confirmação do pedido levam à central. A consulta de compras usa a sessão e retorna somente o resumo dos pedidos do cliente.
+
+O painel administrativo oferece a aba Atendimento para configurar contatos, dias/horários, mensagem e ativação dos canais. A migração aditiva V8 cria `configuracao_atendimento`. Antes do primeiro salvamento, os contatos vêm das propriedades existentes `vitafortis.loja.telefone` e `vitafortis.loja.email`. O horário fica vazio até ser informado pela empresa.
+
+Implementação aplicada sobre a branch main atualizada em 501f85c. Suíte Maven com 114 testes, zero falhas, zero erros e quatro ignorados. Validação local inclui lint/build, testes de interface com API simulada em 1440/390 px, catálogo, resiliência, permissões e isolamento de pedidos no Spring. A implantação deverá aplicar V8 no banco alvo e incluir o bundle React gerado pelo processo habitual. Conferir contatos oficiais e horário no painel antes do uso público. Ligações e envio efetivo no WhatsApp dependem da verificação operacional dos canais.
+
 ## Rodar e validar
 
 Java 17 e MySQL 8. Configure o banco com `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. Consulte [`.env.example`](.env.example) para os demais parâmetros.

@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   Eye,
+  Headphones,
   MessageSquare,
   PackageCheck,
   Pencil,
@@ -29,6 +30,7 @@ import { StockEditor } from "../components/StockEditor";
 import { CatalogAdmin } from "../components/CatalogAdmin";
 import type { CatalogRegistration } from "../types/api";
 import { OrderFiltersForm } from "../components/OrderFiltersForm";
+import { SupportAdmin } from "../components/SupportAdmin";
 import { PrivacyAdmin } from "../components/PrivacyAdmin";
 import { HomeSectionsAdmin } from "../components/HomeSectionsAdmin";
 import {
@@ -54,6 +56,7 @@ type Tab =
   | "users"
   | "coupons"
   | "reviews"
+  | "support"
   | "privacy"
   | "reports";
 const adminTabs = [
@@ -65,6 +68,7 @@ const adminTabs = [
   ["users", Users, "Usuários"],
   ["coupons", TicketPercent, "Cupons"],
   ["reviews", MessageSquare, "Avaliações"],
+  ["support", Headphones, "Central de Atendimento"],
   ["privacy", ShieldAlert, "Privacidade"],
   ["reports", Download, "Relatórios"],
 ] as const;
@@ -503,7 +507,8 @@ function AdminPanel() {
           ))}
         {tab === "catalog" && !loading && !error && <CatalogAdmin items={registrations} reload={load} />}
         {tab === "home" && <HomeSectionsAdmin />}
-        {tab !== "dashboard" && tab !== "catalog" &&
+        {tab === "support" && <SupportAdmin />}
+        {tab !== "dashboard" && tab !== "catalog" && tab !== "support" &&
           !error &&
           (loading ? (
             <Loading />

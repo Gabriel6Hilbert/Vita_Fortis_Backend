@@ -1,0 +1,11 @@
+.support-admin { max-width: 840px; }
+.support-admin > h2, .support-admin > p { margin: 0; }
+.support-admin-fields { display: grid; gap: 1rem; min-width: 0; padding: 0; margin: 0; border: 0; }
+.support-admin-channel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; min-width: 0; margin: 0; padding: .8rem 1rem 1rem; border: 1px solid var(--border, #d9d9d9); border-radius: .7rem; }
+.support-admin-channel legend { padding-inline: .3rem; font-weight: 700; }
+.support-admin-channel legend svg { vertical-align: middle; }
+.support-admin-channel .check-row { align-self: end; min-height: 44px; }
+.support-admin > button { justify-self: start; }
+@media (max-width: 600px) {
+  .support-admin-channel { grid-template-columns: 1fr; gap: .35rem; }
+}

@@ -56,8 +56,8 @@ public class SecurityConfig {
                                 "/ofertas", "/novidades", "/kits", "/sobre", "/politicas", "/politica-de-privacidade",
                                 "/politica-de-cookies", "/termos-de-uso-e-compra", "/entrega-e-retirada",
                                 "/trocas-devolucoes-e-arrependimento", "/faq",
-                                "/trabalhe-conosco", "/contato", "/error").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/produtos/**", "/api/v1/home/secoes", "/api/v1/home/objetivos", "/api/v1/loja", "/api/v1/loja/versao").permitAll()
+                                "/trabalhe-conosco", "/contato", "/central-de-atendimento", "/error").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/produtos/**", "/api/v1/atendimento", "/api/v1/home/secoes", "/api/v1/home/objetivos", "/api/v1/loja", "/api/v1/loja/versao").permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/colaborador/**").hasRole("COLABORADOR")

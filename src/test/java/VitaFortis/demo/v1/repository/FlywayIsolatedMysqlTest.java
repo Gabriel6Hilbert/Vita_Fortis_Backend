@@ -26,9 +26,9 @@ class FlywayIsolatedMysqlTest {
         }
         var flyway = Flyway.configure().dataSource(url, "root", "")
                 .baselineOnMigrate(true).baselineVersion("0").load();
-        assertEquals(7, flyway.migrate().migrationsExecuted);
+        assertEquals(8, flyway.migrate().migrationsExecuted);
         flyway.validate();
-        assertEquals("7", flyway.info().current().getVersion().toString());
+        assertEquals("8", flyway.info().current().getVersion().toString());
         assertEquals(0, flyway.migrate().migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "root", "");
              var sql = connection.createStatement();

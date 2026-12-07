@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, Eye, LoaderCircle, X } from 'lucide-react'
+import { CheckCircle2, Clock3, Eye, Headphones, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthContext'
@@ -29,6 +29,8 @@ export function OrdersPage() {
   const requestVersion = useRef(0)
   const detailTrigger = useRef<HTMLButtonElement | null>(null)
   const closeButton = useRef<HTMLButtonElement | null>(null)
+
+  const helpLink = useRef<HTMLAnchorElement | null>(null)
 
   const load = () => {
     if (!user) return
@@ -101,7 +103,7 @@ export function OrdersPage() {
 
   return <div className="page container">
     <header className="page-header compact"><span className="eyebrow">Histórico de compras</span><h1>Meus pedidos</h1><p>Acompanhe os produtos, o pagamento, a forma de recebimento e cada atualização da compra.</p></header>
-    {newOrder && <div className="success-banner" role="status"><CheckCircle2 /><div><strong>Pedido #{newOrder.id} criado!</strong><span>{newOrder.statusPagamento === 'APROVADO' ? 'Pagamento aprovado.' : newOrder.statusPagamento === 'PENDENTE' ? 'Pagamento aguardando confirmação.' : `Pagamento ${titleCase(newOrder.statusPagamento)}.`}</span></div></div>}
+    {newOrder && <div className="success-banner" role="status"><CheckCircle2 /><div><strong>Pedido #{newOrder.id} criado!</strong><span>{newOrder.statusPagamento === 'APROVADO' ? 'Pagamento aprovado.' : newOrder.statusPagamento === 'PENDENTE' ? 'Pagamento aguardando confirmação.' : `Pagamento ${titleCase(newOrder.statusPagamento)}.`}</span><Link className="text-link" to={`/central-de-atendimento?pedido=${newOrder.id}`}>Preciso de ajuda</Link></div></div>}
     {detailError && <p className="commerce-feedback error" role="alert">{detailError}</p>}
     {loading ? <Loading /> : error ? <ErrorState message={error} retry={load} /> : !orders.length ? <><Empty title="Nenhum pedido ainda" text="Quando você finalizar sua primeira compra, ela aparecerá aqui." /><div className="center"><Link className="button primary" to="/catalogo">Ir ao catálogo</Link></div></> :
       <div className="order-list">{orders.map(order => <article className="order-card" key={order.id}>
@@ -126,7 +128,15 @@ export function OrdersPage() {
     {detail && <div className="modal-backdrop" onClick={event => { if (event.target === event.currentTarget) setDetail(null) }}>
       <div className="admin-modal small order-detail" role="dialog" aria-modal="true" aria-labelledby="order-detail-title" onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); setDetail(null) }
-        if (event.key === 'Tab') { event.preventDefault(); closeButton.current?.focus() }
+        if (event.key === 'Tab') {
+          if (event.shiftKey && document.activeElement === closeButton.current) {
+            event.preventDefault()
+            helpLink.current?.focus()
+          } else if (!event.shiftKey && document.activeElement === helpLink.current) {
+            event.preventDefault()
+            closeButton.current?.focus()
+          }
+        }
       }}>
         <header><div><span className="eyebrow">Acompanhamento</span><h2 id="order-detail-title">Pedido #{detail.id}</h2></div><button ref={closeButton} aria-label="Fechar detalhes do pedido" onClick={() => setDetail(null)}><X /></button></header>
         <div className="order-detail-products">{detail.itens.map(item => <article key={item.id}><img src={item.produtoImagemUrl || fallback} onError={fallbackImage} alt="" /><div><strong>{item.produtoNome}</strong><small>{item.quantidade} × {money(item.precoUnitario)}</small></div><b>{money(item.subtotal)}</b></article>)}</div>
@@ -135,6 +145,7 @@ export function OrdersPage() {
         <p><b>Pagamento:</b> {titleCase(detail.formaPagamento || '')} · {titleCase(detail.statusPagamento)} {detail.referenciaPagamentoMascarada && `· ${detail.referenciaPagamentoMascarada}`}</p>
         <h3>Linha do tempo</h3>
         {detail.historicoStatus?.length ? <div className="order-timeline">{detail.historicoStatus.map((h, i) => <article key={`${h.status}-${i}`}><i /><div><strong>{titleCase(h.status)}</strong><small>{date(h.data)}</small><p>{h.observacao || h.descricao}</p></div></article>)}</div> : <p className="empty-inline">As próximas atualizações deste pedido aparecerão aqui.</p>}
+        <Link ref={helpLink} className="button secondary" to={`/central-de-atendimento?pedido=${detail.id}`}><Headphones size={18} /> Preciso de ajuda</Link>
       </div>
     </div>}
   </div>

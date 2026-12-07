@@ -31,7 +31,8 @@ public class SpaForwardController {
             "/trocas-devolucoes-e-arrependimento",
             "/faq",
             "/trabalhe-conosco",
-            "/contato"
+            "/contato",
+            "/central-de-atendimento"
     })
     public String forwardReactRoutes() {
         return "forward:/index.html";

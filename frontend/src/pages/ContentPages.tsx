@@ -1,9 +1,10 @@
 import { ArrowRight, BadgePercent, CheckCircle2, Dumbbell, Heart, HelpCircle, Layers3, Mail, MapPin, PackageCheck, Sparkles, Tags, Target } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import { ProductCard } from '../components/ProductCard'
 import { Empty, ErrorState, Loading } from '../components/States'
 import { api } from '../services/api'
+import type { SupportSettings } from '../services/support'
 import type { BrandSummary, GoalSummary, Product, StoreInfo } from '../types/api'
 import { favoriteIds } from '../utils/commerce'
 
@@ -14,8 +15,20 @@ const content: Record<string,{title:string;eyebrow:string;body:string[]}> = {
   '/faq': { title:'Perguntas frequentes', eyebrow:'Como podemos ajudar?', body:['Como funciona o pedido? Você escolhe os itens, informa retirada ou entrega, revisa o total e seleciona o pagamento.','Como acompanho? Entre em sua conta e acesse Meus pedidos para consultar os status disponíveis.'] },
   '/trabalhe-conosco': { title:'Trabalhe conosco', eyebrow:'Faça parte', body:['Quer construir uma experiência de saúde e bem-estar mais próxima das pessoas? Envie sua apresentação pelos canais oficiais da loja.','Não coletamos currículo diretamente neste site enquanto não houver um canal seguro configurado.'] },
 }
-export function InstitutionalPage() { const { pathname } = useLocation(); const page = content[pathname] || content['/sobre']; return <div className="page container narrow"><header className="page-header"><span className="eyebrow">{page.eyebrow}</span><h1>{page.title}</h1></header><div className="prose-card">{page.body.map((p) => <p key={p}>{p}</p>)}{pathname === '/faq' && <HelpCircle/>}</div></div> }
-export function ContactPage() { const [store,setStore] = useState<StoreInfo|null>(null); useEffect(() => { api.store().then(setStore).catch(() => undefined) },[]); return <div className="page container"><header className="page-header"><span className="eyebrow">Fale conosco</span><h1>Atendimento próximo, do seu jeito.</h1><p>Use somente os canais oficiais retornados pela loja.</p></header><div className="contact-grid"><article><Mail/><h2>E-mail</h2><p>{store?.email || 'Canal em atualização'}</p></article><article><MapPin/><h2>Loja</h2><p>{store?.endereco || 'Endereço em atualização'}</p></article><article><CheckCircle2/><h2>Atendimento</h2><p>{store?.telefone || 'Telefone em atualização'}</p></article></div></div> }
+export function InstitutionalPage() { const { pathname } = useLocation(); const page = content[pathname] || content['/sobre']; return <div className="page container narrow"><header className="page-header"><span className="eyebrow">{page.eyebrow}</span><h1>{page.title}</h1></header><div className="prose-card">{page.body.map((p) => <p key={p}>{p}</p>)}{pathname === '/faq' && <Link className="button secondary" to="/central-de-atendimento#faq"><HelpCircle/> Consultar a Central de Atendimento</Link>}</div></div> }
+export function ContactPage() {
+  const [store,setStore] = useState<StoreInfo|null>(null)
+  const support = useOutletContext<SupportSettings | null>()
+  useEffect(() => { api.store().then(setStore).catch(() => undefined) }, [])
+  return <div className="page container"><header className="page-header">
+    <span className="eyebrow">Fale conosco</span><h1>Contato e localização</h1>
+    <Link className="button primary" to="/central-de-atendimento">Central de Atendimento <ArrowRight /></Link>
+  </header><div className="contact-grid">
+    <article><MapPin/><h2>Loja</h2><p>{store?.endereco || 'Endereço em atualização'}</p></article>
+    {support?.emailAtivo && support.email && <article><Mail/><h2>E-mail</h2><a href={`mailto:${support.email}`}>{support.email}</a></article>}
+    {support?.telefoneAtivo && support.telefone && <article><CheckCircle2/><h2>Telefone</h2><a href={`tel:+${support.telefone.replace(/\D/g, '')}`}>{support.telefone}</a><p>{support.horario}</p></article>}
+  </div></div>
+}
 export function BrandsPage() {
   const [items,setItems]=useState<BrandSummary[]>([])
   const [loading,setLoading]=useState(true)

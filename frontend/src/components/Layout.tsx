@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, Menu, MessageCircle, Search, ShoppingBag, UserRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { getSupportSettings, type SupportSettings } from '../services/support'
 import { api } from '../services/api'
 import { isAdmin, isCollaborator, type CategorySummary, type GoalSummary, type Product, type StoreInfo } from '../types/api'
 import { useAuth } from '../app/AuthContext'
@@ -8,6 +9,19 @@ import { useCart } from '../app/CartContext'
 
 export function Layout() {
   const [menu, setMenu] = useState(false); const [megaMenu,setMegaMenu]=useState(false); const [search, setSearch] = useState(''); const [store, setStore] = useState<StoreInfo | null>(null); const [megaCategories,setMegaCategories]=useState<CategorySummary[]>([]); const [megaGoals,setMegaGoals]=useState<GoalSummary[]>([]); const [megaBest,setMegaBest]=useState<Product[]>([])
+  const [support, setSupport] = useState<SupportSettings | null>(null)
+  useEffect(() => {
+    let version = 0
+    const refresh = () => {
+      const request = ++version
+      getSupportSettings().then(settings => {
+        if (request === version) setSupport(settings)
+      }).catch(() => { if (request === version) setSupport(null) })
+    }
+    refresh()
+    window.addEventListener('vita-fortis:support-updated', refresh)
+    return () => { version++; window.removeEventListener('vita-fortis:support-updated', refresh) }
+  }, [])
   const { user, logout } = useAuth(); const { count } = useCart(); const navigate = useNavigate(); const location = useLocation()
   useEffect(() => { api.store().then(setStore).catch(() => undefined) }, [])
   useEffect(() => {
@@ -39,11 +53,13 @@ export function Layout() {
       </div>
       <nav id="main-navigation" className={`nav ${menu ? 'open' : ''}`} aria-label="Navegação principal" onMouseLeave={()=>{if(window.matchMedia('(min-width: 761px) and (hover: hover)').matches)setMegaMenu(false)}} onKeyDown={(event)=>{if(event.key==='Escape')setMegaMenu(false)}}><div className="container">
         <NavLink to="/" end onClick={goHome}>Home</NavLink><NavLink to="/catalogo" onClick={closeNavigation}>Catálogo</NavLink><button className={`nav-mega-trigger ${megaMenu?'active':''}`} onClick={()=>setMegaMenu(value=>!value)} onMouseEnter={()=>{if(window.matchMedia('(min-width: 761px) and (hover: hover)').matches)setMegaMenu(true)}} aria-expanded={megaMenu} aria-controls="catalog-mega-menu">Todos os produtos <ChevronDown /></button><NavLink to="/ofertas" onClick={closeNavigation}>Ofertas</NavLink><NavLink to="/marcas" onClick={closeNavigation}>Marcas</NavLink><NavLink to="/kits" onClick={closeNavigation}>Kits</NavLink><NavLink to="/objetivos" onClick={closeNavigation}>Objetivos</NavLink>{user?.tipoUsuario==='CLIENTE'&&<NavLink to="/favoritos" onClick={closeNavigation}>Meus favoritos</NavLink>}{user&&user.tipoUsuario!=='ADMIN'&&<NavLink to="/pedidos" onClick={closeNavigation}>Meus pedidos</NavLink>}{isAdmin(user) && <NavLink to="/admin" onClick={closeNavigation}>Painel admin</NavLink>}{isCollaborator(user)&&<NavLink to="/admin" onClick={closeNavigation}>Painel do colaborador</NavLink>}
+        <NavLink to="/central-de-atendimento" onClick={closeNavigation}>Atendimento</NavLink>
         {user && <button className="nav-logout" onClick={() => { logout(); navigate('/') }}>Sair</button>}
       </div>{megaMenu&&<div className="catalog-mega" id="catalog-mega-menu"><div className="container catalog-mega-grid"><section><h2>Produtos por categoria</h2>{megaCategories.slice(0,10).map(item=><Link key={item.categoria} to={`/catalogo?categoria=${encodeURIComponent(item.categoria)}`} onClick={closeNavigation}>{item.nome||item.categoria}<small>{item.quantidadeProdutos}</small></Link>)}<Link className="mega-see-all" to="/catalogo" onClick={closeNavigation}>Ver todos <ArrowRight /></Link></section><section><h2>Objetivos</h2>{megaGoals.slice(0,10).map(item=><Link key={item.codigo} to={`/catalogo?objetivos=${encodeURIComponent(item.codigo)}`} onClick={closeNavigation}>{item.nome}<small>{item.quantidadeProdutos}</small></Link>)}<Link className="mega-see-all" to="/objetivos" onClick={closeNavigation}>Ver todos <ArrowRight /></Link></section><section><h2>Mais vendidos</h2>{megaBest.map(product=><Link key={product.id} to={`/produto/${product.id}`} onClick={closeNavigation}>{product.nome}</Link>)}<Link className="mega-see-all" to="/catalogo?maisVendidos=true" onClick={closeNavigation}>Ver todos <ArrowRight /></Link></section><section><h2>Linhas e funções</h2><Link to="/catalogo?objetivos=GANHO_DE_MASSA" onClick={closeNavigation}>Esporte &amp; Fitness</Link><Link to="/catalogo?busca=snack" onClick={closeNavigation}>Snacks Proteicos</Link><Link to="/catalogo?objetivos=PERFORMANCE" onClick={closeNavigation}>Alta Performance</Link><Link to="/catalogo?objetivos=SAUDE_E_BEM_ESTAR" onClick={closeNavigation}>Corpo &amp; Mente</Link><Link to="/catalogo?busca=colageno" onClick={closeNavigation}>Pele &amp; Beleza</Link><Link className="mega-see-all" to="/catalogo" onClick={closeNavigation}>Explorar catálogo <ArrowRight /></Link></section></div></div>}</nav>
     </header>
-    <main id="main"><Outlet /></main>
-    {store?.telefone && <a className="whatsapp-float" href={`https://wa.me/55${store.telefone.replace(/\D/g,'').replace(/^55/,'')}`} target="_blank" rel="noreferrer" aria-label="Falar com a Vita Fortis pelo WhatsApp"><MessageCircle aria-hidden="true" /><span>WhatsApp</span></a>}
-    <footer className="footer"><div className="footer-impact"><span>#SOMOS TODOS FORTIS</span></div><div className="container footer-grid"><div><img src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="Vita Fortis Suplementos" width="190" height="64" /><p>{store?.descricao || 'Suplementos para sua evolução, com escolhas mais simples e conscientes.'}</p></div><div><h3>A marca</h3><Link to="/catalogo">Catálogo</Link><Link to="/sobre">Sobre nós</Link><Link to="/favoritos">Favoritos</Link></div><div><h3>Ajuda e políticas</h3><Link to="/contato">Fale conosco</Link><Link to="/faq">Perguntas frequentes</Link><Link to="/politica-de-privacidade">Privacidade</Link><Link to="/politica-de-cookies">Cookies</Link><Link to="/termos-de-uso-e-compra">Termos de compra</Link><Link to="/entrega-e-retirada">Entrega e retirada</Link><Link to="/trocas-devolucoes-e-arrependimento">Trocas e devoluções</Link></div><div><h3>Atendimento</h3><p>{store?.telefone || 'Telefone em atualização'}</p><p>{store?.email || 'E-mail em atualização'}</p><p>Av. Waldyr Soeiro Emrich, N°5230 - Olaria, Belo Horizonte - MG, 30660-560</p></div></div><div className="container copyright">© {new Date().getFullYear()} Vita Fortis.</div></footer>
+    <main id="main"><Outlet context={support} /></main>
+    {support?.whatsappAtivo && support.whatsapp && location.pathname !== '/central-de-atendimento' && <a className="whatsapp-float" href={`https://wa.me/${support.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" aria-label="Falar com a Vita Fortis pelo WhatsApp"><MessageCircle aria-hidden="true" /><span>WhatsApp</span></a>}
+    <footer className="footer"><div className="footer-impact"><span>#SOMOS TODOS FORTIS</span></div><div className="container footer-grid"><div><img src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="Vita Fortis Suplementos" width="190" height="64" /><p>{store?.descricao || 'Suplementos para sua evolução, com escolhas mais simples e conscientes.'}</p></div><div><h3>A marca</h3><Link to="/catalogo">Catálogo</Link><Link to="/sobre">Sobre nós</Link><Link to="/favoritos">Favoritos</Link></div><div><h3>Ajuda e políticas</h3><Link to="/central-de-atendimento">Central de Atendimento</Link><Link to="/central-de-atendimento#faq">Perguntas frequentes</Link><Link to="/politica-de-privacidade">Privacidade</Link><Link to="/politica-de-cookies">Cookies</Link><Link to="/termos-de-uso-e-compra">Termos de compra</Link><Link to="/entrega-e-retirada">Entrega e retirada</Link><Link to="/trocas-devolucoes-e-arrependimento">Trocas e devoluções</Link></div><div><h3>Atendimento</h3>{support?.telefoneAtivo && support.telefone && <a href={`tel:+${support.telefone.replace(/\D/g, '')}`}>{support.telefone}</a>}{support?.emailAtivo && support.email && <a href={`mailto:${support.email}`}>{support.email}</a>}<Link to="/contato">Contato e localização</Link><p>Av. Waldyr Soeiro Emrich, N°5230 - Olaria, Belo Horizonte - MG, 30660-560</p></div></div><div className="container copyright">© {new Date().getFullYear()} Vita Fortis.</div></footer>
+
   </div>
 }

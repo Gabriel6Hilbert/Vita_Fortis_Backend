@@ -5646,6 +5646,7 @@ body {
   background: var(--brand-ink);
 }
 .footer-impact {
+  position: relative;
   overflow: hidden;
   display: grid;
   place-items: center;

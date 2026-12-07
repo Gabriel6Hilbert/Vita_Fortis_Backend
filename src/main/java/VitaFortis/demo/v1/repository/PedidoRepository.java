@@ -12,6 +12,14 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface PedidoRepository extends JpaRepository<Pedido, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Pedido> {
+    @Query("""
+            select new VitaFortis.demo.v1.dto.PedidoAtendimentoDto(
+                p.id, u.nome, p.dataPedido, p.total, p.formaPagamento, p.status, p.statusPagamento)
+            from Pedido p join p.usuario u where u.email = :email and u.ativo = true
+            order by p.dataPedido desc, p.id desc
+            """)
+    List<VitaFortis.demo.v1.dto.PedidoAtendimentoDto> listarParaAtendimento(@Param("email") String email);
+
     long countByCupomUtilizadoId(Long cupomId);
     List<Pedido> findAllByUsuarioIdOrderByDataPedidoDesc(Long usuarioId);
     List<Pedido> findByDataPedidoBetween(LocalDateTime inicio, LocalDateTime fim);
