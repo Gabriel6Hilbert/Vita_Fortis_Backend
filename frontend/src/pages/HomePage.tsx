@@ -17,6 +17,18 @@ const functionLines = [
   ['Corpo & Mente','/catalogo?objetivos=SAUDE_E_BEM_ESTAR','/assets/imagens/pilates.jpg','Exercício de Pilates'],
   ['Pele & Beleza','/catalogo?busca=colageno','/assets/imagens/banner-foto-1.jpg','Foto de produto da campanha Vita Fortis'],
 ]
+const sectionBackground: Record<HomeSection['chave'], string | undefined> = {
+  HERO: undefined,
+  OBJETIVOS: 'yellow',
+  OFERTAS: 'black',
+  MAIS_VENDIDOS: 'black',
+  DESTAQUES: 'black',
+  VIDEO: 'black',
+  LINHAS: 'black',
+  ATALHOS: 'yellow',
+  INSTITUCIONAL: undefined,
+}
+
 const byKey=(sections:HomeSection[],key:HomeSection['chave'])=>sections.find(section=>section.chave===key)
 async function sectionProducts(section:HomeSection|undefined,dynamicFilters:Record<string,string|number|boolean>){const limit=Math.max(1,Math.min(20,section?.limite??4));if(section?.modo==='MANUAL'&&section.produtoIds.length){const selected=await Promise.all(section.produtoIds.slice(0,limit).map(id=>api.product(String(id)).catch(()=>null)));return selected.filter((product):product is Product=>Boolean(product))}return(await api.products({...dynamicFilters,tamanho:limit})).content}
 
@@ -38,7 +50,17 @@ export function HomePage(){
     case'VIDEO':{const source=section.texto?.startsWith('/')?section.texto:homeContent.video.source;const placeholder=source?'Vídeo Vita Fortis':section.texto||homeContent.video.placeholderLabel;return <section key={section.chave} className="home-video-section" aria-labelledby="home-video-title"><div className="container home-video-layout"><div className="home-video-copy"><span className="eyebrow light">{homeContent.video.eyebrow}</span><h2 id="home-video-title">{section.titulo||homeContent.video.title}</h2><p>{section.subtitulo||homeContent.video.description}</p></div><div className="home-video-frame"><video muted playsInline preload="metadata" poster={section.mediaUrl||homeContent.video.poster} controls={Boolean(source)} aria-label={placeholder}>{source&&<source src={source} type="video/mp4"/>}Seu navegador não oferece suporte a vídeo.</video>{!source&&<div className="home-video-placeholder" role="status"><span className="home-video-play" aria-hidden="true"><Play fill="currentColor"/></span><strong>{placeholder}</strong></div>}</div></div></section>}
     case'LINHAS':return <section key={section.chave} className="function-section"><div className="container"><div className="function-heading"><span className="eyebrow light">A suplementação ideal para o seu dia a dia.</span><h2>{section.titulo||'Uma Linha, Uma Função'}</h2></div><div className="function-grid">{functionLines.slice(0,section.limite).map(([label,to,image,alt])=><Link key={label} to={to} className="function-card"><img src={image} onError={event=>{event.currentTarget.src='/assets/imagens/banner-foto-1.jpg'}} alt={alt} width="520" height="720" loading="lazy" decoding="async"/><span><strong>{label}</strong><i aria-hidden="true"><ArrowRight/></i></span></Link>)}</div></div></section>
     case'ATALHOS':return <section key={section.chave} className="section container home-shortcuts-section"><div className="shortcut-grid"><Link to="/novidades"><Sparkles/><strong>Novidades</strong><span>Conheça os lançamentos</span></Link><Link to="/kits"><Leaf/><strong>Kits</strong><span>Combinações para sua rotina</span></Link><Link to="/ofertas"><ArrowRight/><strong>Ofertas</strong><span>Condições especiais</span></Link><Link to="/marcas"><ShieldCheck/><strong>Marcas</strong><span>Encontre suas preferidas</span></Link></div></section>
-    case'INSTITUCIONAL':return <section key={section.chave} className="home-institutional" aria-labelledby="home-institutional-title"><img src={section.mediaUrl||homeContent.institutional.image} onError={event=>{event.currentTarget.src=homeContent.institutional.image}} alt="" width="1920" height="800" loading="lazy" decoding="async"/><span className="home-institutional-shade" aria-hidden="true"/><div className="container home-institutional-content"><span className="eyebrow light">{homeContent.institutional.eyebrow}</span><h2 id="home-institutional-title">{section.titulo||homeContent.institutional.statement}</h2>{section.subtitulo&&<p>{section.subtitulo}</p>}<Link className="button primary institutional-action" to={homeContent.institutional.linkTo}>Conheça nossa história<ArrowRight size={18}/></Link></div></section>
   }}
-  return <>{sections.filter(section=>section.ativa).sort((a,b)=>a.ordem-b.ordem).map(section=><Fragment key={section.chave}>{renderSection(section)}</Fragment>)}</>
+  const visibleSections = sections.filter(section => section.ativa && section.chave !== 'INSTITUCIONAL').sort((a, b) => a.ordem - b.ordem)
+  return <>{visibleSections.map((section, index) => {
+    const previous = visibleSections[index - 1]
+    const from = previous && sectionBackground[previous.chave]
+    const to = sectionBackground[section.chave]
+    return <Fragment key={section.chave}>
+      {from && to && from !== to && <div className="home-background-transition" data-from={from} data-to={to} aria-hidden="true" />}
+      {['OFERTAS', 'MAIS_VENDIDOS', 'DESTAQUES', 'VIDEO'].includes(section.chave)
+        ? <div className="home-gold-stage" data-section={section.chave}>{renderSection(section)}</div>
+        : renderSection(section)}
+    </Fragment>
+  })}</>
 }
