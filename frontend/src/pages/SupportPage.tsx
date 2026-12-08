@@ -82,32 +82,35 @@ function SupportForm({ signedIn, initialOrder }: { signedIn: boolean; initialOrd
             {order && <OrderContext order={order} chooseReason={chooseReason} />}
           </>}
       </section>}
-      {topic && <section className="sac-panel"><h2>{topic.title}</h2>
+      {topic && <section className="sac-panel" id="sac-message"><h2>{topic.title}</h2>
+        {topic.title === 'Cancelamentos' && <p>A equipe analisará sua solicitação. Cancelamento ou recusa de pagamento não confirmam reembolso. O estorno depende de conferência manual e confirmação no PagBank.</p>}
         <label>Motivo do atendimento<select value={reason} onChange={event => { setReason(event.target.value); setReview(false) }}>
           <option value="">Selecione o motivo</option>{topic.reasons.map(item => <option key={item}>{item}</option>)}</select></label>
         <label>Descrição (opcional)<textarea rows={3} maxLength={700} aria-describedby="sac-privacy" value={description}
           onChange={event => { setDescription(event.target.value); setReview(false) }} /></label>
         <small id="sac-privacy">Descreva o problema sem informar senhas, documentos, dados bancários, códigos de segurança ou de pagamento.</small>
         {sensitive && <p className="sac-error" role="alert">Revise a descrição e remova dados ou sequências que possam identificar uma conta, cartão ou credencial.</p>}
+        {wa && <div className="sac-message-actions">
+          {!reason && <small>Selecione o motivo para preparar sua mensagem.</small>}
+          {reason && !message && !sensitive && <small>Algum dado da mensagem precisa de revisão. Utilize outro canal de atendimento.</small>}
+          {review && message ? <><div className="sac-preview"><b>Confira sua mensagem</b><p>{message}</p></div>
+            <a className="button primary" href={'https://wa.me/' + wa + '?text=' + encodeURIComponent(message)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Abrir no WhatsApp <ChevronRight size={16} /></a>
+            <button className="button secondary" onClick={() => setReview(false)}>Voltar à edição</button></>
+            : <button className="button primary" disabled={!message || (!!orderId && showOrders && signedIn && !orders.value && !orders.error)} onClick={() => setReview(true)}>Revisar mensagem</button>}
+        </div>}
       </section>}
     </div>
     <aside className="sac-panel sac-channels"><h2>Fale com nossa equipe</h2>
       {channels.error ? <ErrorState message={channels.error.message} retry={channels.retry} /> : !settings ? <Loading label="Consultando canais…" /> : <>
-        {wa && <><strong><MessageCircle /> WhatsApp</strong>
-          {!reason && <small>Selecione um assunto e um motivo para preparar sua mensagem.</small>}
-          {reason && !message && !sensitive && <small>Algum dado da mensagem precisa de revisão. Utilize outro canal de atendimento.</small>}
-          {review && message ? <><div className="sac-preview"><b>Confira sua mensagem</b><p>{message}</p></div>
-            <a className="button primary" href={'https://wa.me/' + wa + '?text=' + encodeURIComponent(message)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Abrir no WhatsApp <ChevronRight size={16} /></a></>
-            : <button className="button primary" disabled={!message || (!!orderId && showOrders && signedIn && !orders.value && !orders.error)} onClick={() => setReview(true)}>Revisar mensagem</button>}</>}
-        <strong><Phone /> Telefone</strong>
-        {phone ? <><a className="button secondary" href={'tel:+' + phone}>Ligar para +{phone}</a>
+        {wa && <><strong><MessageCircle /> WhatsApp disponível</strong><small>Escolha um assunto e um motivo. Revise a mensagem logo abaixo da descrição antes de abrir o WhatsApp.</small>{topic && <a className="sac-link" href="#sac-message">Ir para minha mensagem</a>}</>}
+        {phone && <><strong><Phone /> Telefone</strong><a className="button secondary" href={'tel:+' + phone}>Ligar para +{phone}</a>
           <small>{settings.horario ? 'Atendimento nos dias e horários abaixo.' : 'Canal ativo • horário ainda não informado.'}</small></>
-          : <small>Atendimento telefônico indisponível.</small>}
+        }
         {settings.horario && <p className="sac-hours"><b>Horário de atendimento</b>{settings.horario}</p>}
         {email && <a href={'mailto:' + email} className="sac-link"><Mail size={17} /> {email}</a>}
         {settings.emailAtivo && store.value?.email && store.value.email !== email &&
           <a href={'mailto:' + store.value.email} className="sac-link"><Mail size={17} /> {store.value.email}</a>}
-        {!wa && <small>WhatsApp indisponível.</small>}
+        {!wa && <p role="status">WhatsApp indisponível no momento. {phone || email || (settings.emailAtivo && store.value?.email) ? 'Utilize um dos canais disponíveis acima.' : 'Nenhum canal de contato está disponível no momento. Tente novamente mais tarde.'}</p>}
       </>}
     </aside></div>
     <section id="faq" className="sac-faq"><h2>Perguntas frequentes</h2>

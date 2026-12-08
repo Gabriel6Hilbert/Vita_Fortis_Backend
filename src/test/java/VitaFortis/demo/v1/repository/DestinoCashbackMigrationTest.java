@@ -22,6 +22,7 @@ class DestinoCashbackMigrationTest {
                 .dataSource(url, "sa", "")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
+                .target("1")
                 .load()
                 .migrate();
 

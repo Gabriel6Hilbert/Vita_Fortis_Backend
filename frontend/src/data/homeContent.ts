@@ -11,8 +11,8 @@ export const homeContent = {
   },
   institutional: {
     eyebrow: 'Vita Fortis',
-    // Texto provisório: manter centralizado aqui até a aprovação institucional do proprietário.
-    statement: 'Frase institucional provisória — aguardando aprovação',
+    // Frase aprovada para o card institucional.
+    statement: '#SOMOS TODOS FORTIS',
     image: '/assets/imagens/banner-foto-1.jpg',
     linkLabel: 'Conheça a Vita Fortis',
     linkTo: '/sobre',

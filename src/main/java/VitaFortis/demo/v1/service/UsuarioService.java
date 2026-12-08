@@ -38,6 +38,7 @@ public class UsuarioService {
     }
 
     private UsuarioResponseDto criarComTipo(UsuarioRequestDto usuarioRequestDto, TipoUsuario tipo) {
+        PoliticaSenha.validar(usuarioRequestDto.getSenha());
         final String emailNormalizado = usuarioRequestDto.getEmail().trim().toLowerCase();
 
         if (usuarioRepository.existsByEmail(emailNormalizado)) {
@@ -80,6 +81,7 @@ public class UsuarioService {
         usuarioMapper.updateFromDto(usuarioRequestDto, usuario);
         if (cpf != null) usuario.setCpf(cpf);
         if (usuarioRequestDto.getSenha() != null && !usuarioRequestDto.getSenha().isBlank()) {
+            PoliticaSenha.validar(usuarioRequestDto.getSenha());
             usuario.setSenha(passwordEncoder.encode(usuarioRequestDto.getSenha()));
         }
 
@@ -142,6 +144,7 @@ public class UsuarioService {
         if (!passwordEncoder.matches(dto.senhaAtual(), usuario.getSenha())) {
             throw new IllegalArgumentException("Senha atual invalida");
         }
+        PoliticaSenha.validar(dto.novaSenha());
         usuario.setSenha(passwordEncoder.encode(dto.novaSenha()));
         usuarioRepository.save(usuario);
     }

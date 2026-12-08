@@ -58,6 +58,17 @@ export interface Product {
   maisVendido?: boolean;
 }
 export type HomeSectionKey = 'HERO' | 'OBJETIVOS' | 'OFERTAS' | 'MAIS_VENDIDOS' | 'DESTAQUES' | 'VIDEO' | 'LINHAS' | 'ATALHOS' | 'INSTITUCIONAL';
+export interface HomeFooter {
+  titulo: string;
+  centralAtendimento: string;
+  perguntasFrequentes: string;
+  todasPoliticas: string;
+  privacidade: string;
+  cookies: string;
+  termosCompra: string;
+  entregaRetirada: string;
+  trocasDevolucoes: string;
+}
 export interface HomeSection {
   id?: number;
   chave: HomeSectionKey;
@@ -67,6 +78,7 @@ export interface HomeSection {
   titulo?: string;
   subtitulo?: string;
   mediaUrl?: string;
+  videoUrl?: string;
   texto?: string;
   limite: number;
   produtoIds: number[];

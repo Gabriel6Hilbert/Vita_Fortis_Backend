@@ -45,9 +45,9 @@ class RecuperacaoSenhaServiceTest {
         RecuperacaoSenha outra = recuperacao(usuario, LocalDateTime.now().plusMinutes(20));
         when(recuperacoes.findDisponivelForUpdate(anyString())).thenReturn(Optional.of(atual));
         when(recuperacoes.findAllByUsuarioIdAndUtilizadoEmIsNull(7L)).thenReturn(List.of(atual, outra));
-        when(encoder.encode("NovaSenha123!")).thenReturn("hash-bcrypt");
+        when(encoder.encode("o veleiro cruza a baía")).thenReturn("hash-bcrypt");
 
-        service.redefinir("a".repeat(43), "NovaSenha123!");
+        service.redefinir("a".repeat(43), "o veleiro cruza a baía");
 
         assertEquals("hash-bcrypt", usuario.getSenha());
         assertNotNull(atual.getUtilizadoEm());
@@ -63,7 +63,7 @@ class RecuperacaoSenhaServiceTest {
         when(recuperacoes.findDisponivelForUpdate(anyString())).thenReturn(Optional.of(expirada));
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.redefinir("b".repeat(43), "NovaSenha123!"));
+                () -> service.redefinir("b".repeat(43), "o veleiro cruza a baía"));
 
         assertNotNull(expirada.getUtilizadoEm());
     }

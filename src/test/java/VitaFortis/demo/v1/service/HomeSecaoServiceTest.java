@@ -119,6 +119,17 @@ class HomeSecaoServiceTest {
         assertThatThrownBy(()->service.atualizarOrdem(new HomeOrdemRequestDto(List.of(new HomeOrdemRequestDto.Item("HERO",10))))).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("todas");
     }
 
+    @Test void editarConteudoNaoDesfazOrdemPersistida() {
+        HomeSecao entity = secao("VIDEO"); entity.setOrdem(20);
+        HomeSecaoDto entrada = dto("VIDEO"); entrada.setOrdem(60); entrada.setTitulo("Novo título");
+        when(secoes.findByChaveIgnoreCase("VIDEO")).thenReturn(Optional.of(entity));
+        when(secoes.save(entity)).thenReturn(entity);
+        HomeSecaoDto salva = service.atualizar("VIDEO", entrada);
+        assertThat(salva.getOrdem()).isEqualTo(20);
+        assertThat(salva.isAtiva()).isTrue();
+        assertThat(salva.getTitulo()).isEqualTo("Novo título");
+    }
+
     private HomeSecao secao(String chave) { HomeSecao value = new HomeSecao(); value.setId(1L); value.setChave(chave); value.setAtiva(true); value.setOrdem(10); value.setLimite(4); return value; }
     private HomeSecaoDto dto(String chave) { HomeSecaoDto value = new HomeSecaoDto(); value.setChave(chave); value.setAtiva(true); value.setOrdem(10); value.setModo(HomeSecao.Modo.DINAMICO); value.setLimite(4); return value; }
     private Produto produtoAtivo(Long id) { Produto value = new Produto(); value.setId(id); value.setAtivo(true); return value; }

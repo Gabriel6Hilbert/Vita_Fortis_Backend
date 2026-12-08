@@ -1,3 +1,4 @@
+import { passwordGuidance, validateNewPassword } from '../utils/passwordPolicy'
 import { Eye, EyeOff, LockKeyhole, Mail, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -40,6 +41,7 @@ export function AuthPage() {
     const form = event.currentTarget
     const data = new FormData(form)
     try {
+      if (mode === 'register' || mode === 'reset') validateNewPassword(String(data.get('senha')))
       if (mode === 'forgot') {
         const result = await api.requestPasswordReset(String(data.get('email')))
         setSuccess(result.message)
@@ -98,8 +100,8 @@ export function AuthPage() {
       <form key={mode} onSubmit={submit} aria-busy={busy} className="form">
         {mode === 'register' && <><label>Nome completo<input name="nome" required maxLength={120} autoComplete="name" /></label><div className="form-row"><label>CPF<input name="cpf" required placeholder="000.000.000-00" inputMode="numeric" maxLength={14} onChange={e=>{e.currentTarget.value=maskCpf(e.currentTarget.value);setCpfError('')}} onBlur={e=>setCpfError(validCpf(e.currentTarget.value)?'':'Informe um CPF válido.')} aria-invalid={Boolean(cpfError)}/>{cpfError&&<small role="alert" className="field-error">{cpfError}</small>}</label><label>Telefone<input name="telefone" maxLength={20} autoComplete="tel" /></label></div></>}
         {mode !== 'reset' && <label>E-mail<input name="email" defaultValue={mode === 'login' ? registeredEmail : undefined} required type="email" autoComplete="email" /></label>}
-        {(mode === 'login' || mode === 'register' || mode === 'reset') && <label>Senha<div className="password-field"><input name="senha" required type={show ? 'text' : 'password'} minLength={mode === 'login' ? undefined : 8} maxLength={mode === 'login' ? undefined : 72} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>{show ? <EyeOff /> : <Eye />}</button></div>{mode !== 'login' && <small>Use de 8 a 72 caracteres.</small>}</label>}
-        {mode === 'reset' && <label>Confirmar nova senha<input name="confirmacao" required type={show ? 'text' : 'password'} minLength={8} maxLength={72} autoComplete="new-password" /></label>}
+        {(mode === 'login' || mode === 'register' || mode === 'reset') && <label>Senha<div className="password-field"><input name="senha" required type={show ? 'text' : 'password'} aria-describedby={mode === 'login' ? undefined : 'auth-senha-ajuda'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>{show ? <EyeOff /> : <Eye />}</button></div>{mode !== 'login' && <small id="auth-senha-ajuda">{passwordGuidance}</small>}</label>}
+        {mode === 'reset' && <label>Confirmar nova senha<input name="confirmacao" required type={show ? 'text' : 'password'} autoComplete="new-password" /></label>}
         {error && <div className="form-error" role="alert">{error}</div>}
         {success && <div className="form-success" role="status">{success}</div>}
         <button className="button primary" disabled={busy}>{busy ? (mode === 'register' ? 'Criando conta…' : 'Aguarde…') : mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta' : mode === 'forgot' ? 'Enviar link' : 'Redefinir senha'}</button>

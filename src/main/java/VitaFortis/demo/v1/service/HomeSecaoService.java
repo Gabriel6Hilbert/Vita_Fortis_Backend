@@ -48,10 +48,11 @@ public class HomeSecaoService {
         HomeSecao secao = secoes.findByChaveIgnoreCase(normalizada)
                 .orElseThrow(() -> new IllegalArgumentException("Secao da Home nao encontrada"));
         secao.setAtiva(entrada.isAtiva());
-        secao.setOrdem(entrada.getOrdem());
+        // A posição pertence exclusivamente à operação de reordenação.
         secao.setTitulo(limpar(entrada.getTitulo()));
         secao.setSubtitulo(limpar(entrada.getSubtitulo()));
         secao.setMediaUrl(validarMidia(entrada.getMediaUrl()));
+        secao.setVideoUrl("VIDEO".equals(normalizada) ? validarMidia(entrada.getVideoUrl()) : null);
         secao.setTexto(limpar(entrada.getTexto()));
         secao.setLimite(Math.max(1, Math.min(20, entrada.getLimite())));
         secao.setModo(VITRINES.contains(normalizada) ? entrada.getModo() : HomeSecao.Modo.DINAMICO);
@@ -80,7 +81,7 @@ public class HomeSecaoService {
 
     private String validarMidia(String valor) {
         String limpa = limpar(valor);
-        if (limpa != null && !(limpa.startsWith("/") || limpa.startsWith("https://"))) {
+        if (limpa != null && !((limpa.startsWith("/") && !limpa.startsWith("//")) || limpa.startsWith("https://"))) {
             throw new IllegalArgumentException("A midia deve usar um caminho local ou HTTPS");
         }
         return limpa;
@@ -114,7 +115,7 @@ public class HomeSecaoService {
                 Map.entry("VIDEO", secao -> configurar(secao, 60, 1, "Evolução também é constância.", "Um espaço preparado para receber histórias, treinos e escolhas que acompanham diferentes ritmos.", "/assets/imagens/hero-performance-desktop.webp", "Conteúdo audiovisual em preparação")),
                 Map.entry("LINHAS", secao -> configurar(secao, 70, 5, "Uma Linha, Uma Função", null, null, null)),
                 Map.entry("ATALHOS", secao -> configurar(secao, 80, 4, null, null, null, null)),
-                Map.entry("INSTITUCIONAL", secao -> configurar(secao, 90, 1, "Frase institucional provisória — aguardando aprovação", null, "/assets/imagens/banner-foto-1.jpg", null))
+                Map.entry("INSTITUCIONAL", secao -> configurar(secao, 90, 1, "#SOMOS TODOS FORTIS", null, "/assets/imagens/banner-foto-1.jpg", null))
         );
     }
 
@@ -140,7 +141,7 @@ public class HomeSecaoService {
         HomeSecaoDto dto = new HomeSecaoDto();
         dto.setId(secao.getId()); dto.setChave(secao.getChave()); dto.setAtiva(secao.isAtiva()); dto.setOrdem(secao.getOrdem());
         dto.setModo(secao.getModo()); dto.setTitulo(secao.getTitulo()); dto.setSubtitulo(secao.getSubtitulo());
-        dto.setMediaUrl(secao.getMediaUrl()); dto.setTexto(secao.getTexto()); dto.setLimite(secao.getLimite());
+        dto.setVideoUrl(secao.getVideoUrl()); dto.setMediaUrl(secao.getMediaUrl()); dto.setTexto(secao.getTexto()); dto.setLimite(secao.getLimite());
         dto.setProdutoIds(List.copyOf(secao.getProdutoIds()));
         return dto;
     }

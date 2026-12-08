@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import {chromium} from 'playwright-core'
+
+// Requer Spring com H2 isolado, perfil homologacao e gateway local simulado.
+// Bloqueia qualquer origem externa e confere a identidade do ambiente antes de gravar.
+const base=process.env.QA_URL||'http://127.0.0.1:5197'
+if(!/^http:\/\/(127\.0\.0\.1|localhost):/.test(base))throw new Error('Teste restrito ao servidor local')
+const out='../output/ajustes-locais-2026-12-07'
+await fs.mkdir(out,{recursive:true})
+const browser=await chromium.launch({channel:'chrome',headless:true})
+async function login(page,email){
+ await page.goto(base+'/entrar')
+ await page.getByLabel('E-mail',{exact:true}).fill(email)
+ await page.locator('[name="senha"]').fill('Teste@123')
+ const response=page.waitForResponse(r=>r.url().endsWith('/auth/login')&&r.request().method()==='POST')
+ await page.locator('form').getByRole('button',{name:'Entrar',exact:true}).click()
+ const user=await(await response).json()
+ assert.ok(user.id)
+ await page.waitForURL(url=>url.pathname!=='/entrar')
+ return user
+}
+async function csrf(context){return await(await context.request.get(base+'/api/v1/auth/csrf')).json()}
+async function write(context,path,data){const token=await csrf(context);return context.request.put(base+'/api/v1'+path,{data,headers:{[token.headerName]:token.token}})}
+try {
+ const adminContext=await browser.newContext()
+ await adminContext.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort())
+ const admin=await adminContext.newPage()
+ await login(admin,'admin@vitafortis.test')
+ const config=await(await adminContext.request.get(base+'/api/v1/pedidos/configuracao-pagamento')).json()
+ assert.equal(config.modo,'LOCAL_SIMULADO')
+ const sections=await(await adminContext.request.get(base+'/api/v1/admin/home/secoes')).json()
+ assert.equal(sections.length,9)
+ await admin.getByRole('button',{name:'Home',exact:true}).click()
+ const video=admin.locator('.home-section-editor').filter({has:admin.getByRole('heading',{name:'Vídeo',exact:true})})
+ await video.getByLabel('Título exibido',{exact:true}).fill('Movimento verificado no H2')
+ await video.getByRole('button',{name:'Mover Vídeo para cima',exact:true}).click()
+ await video.getByRole('button',{name:'Salvar Vídeo',exact:true}).click()
+ await admin.getByRole('status').filter({hasText:'Vídeo salvo'}).waitFor()
+ await admin.reload();await admin.getByRole('button',{name:'Home',exact:true}).click()
+ assert.equal(await video.getByLabel('Título exibido',{exact:true}).inputValue(),'Movimento verificado no H2')
+ const reloaded=await(await adminContext.request.get(base+'/api/v1/home/secoes')).json()
+ assert.ok(reloaded.findIndex(s=>s.chave==='VIDEO')<reloaded.findIndex(s=>s.chave==='DESTAQUES'))
+ const fixture=await fs.readFile(process.env.HOME_VIDEO_FIXTURE||'../output/home-editor-2026-12-07/fixture.mp4')
+ const videoToken=await csrf(adminContext)
+ const upload=await adminContext.request.post(base+'/api/v1/admin/home/secoes/videos',{headers:{[videoToken.headerName]:videoToken.token},multipart:{video:{name:'fixture.mp4',mimeType:'video/mp4',buffer:fixture}}})
+ assert.equal(upload.status(),200)
+ const videoUrl=(await upload.json()).url
+ assert.equal((await write(adminContext,'/admin/home/secoes/VIDEO',{...reloaded.find(s=>s.chave==='VIDEO'),videoUrl})).status(),200)
+ const footer=admin.locator('.home-section-editor').filter({has:admin.getByRole('heading',{name:'Ajuda e políticas',exact:true})})
+ await footer.getByLabel('Título do bloco',{exact:true}).fill('Ajuda verificada no H2')
+ await footer.getByRole('button',{name:'Salvar Ajuda e políticas',exact:true}).click()
+ await admin.getByRole('status').filter({hasText:'Rótulos do rodapé salvos'}).waitFor()
+ // Canais apenas de teste, desativados. Nenhum contato externo.
+ const saved=await write(adminContext,'/admin/atendimento',{whatsapp:'',telefone:'',email:'',horario:'',mensagem:'',whatsappAtivo:false,telefoneAtivo:false,emailAtivo:false})
+ assert.equal(saved.status(),200)
+ for(const width of [1440,390]){
+  const context=await browser.newContext({viewport:{width,height:900}})
+  await context.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort())
+  const page=await context.newPage()
+  const authReads=[]
+  page.on('response',response=>{if(new URL(response.url()).pathname==='/api/v1/me')authReads.push(response.status())})
+  await page.goto(base)
+  await page.waitForFunction(()=>document.querySelector('.home-video-frame video')?.videoWidth>0)
+  await page.locator('.home-video-frame video').evaluate(video=>video.play())
+  await page.waitForFunction(()=>document.querySelector('.home-video-frame video')?.currentTime>.1)
+  await page.locator('.home-video-frame').screenshot({path:`${out}/integrado-video-${width}.png`})
+  await page.locator('.footer-grid').getByRole('heading',{name:'Ajuda verificada no H2'}).waitFor()
+  await page.locator('.footer-grid').screenshot({path:`${out}/integrado-rodape-${width}.png`})
+  const user=await login(page,'cliente@vitafortis.test')
+  await page.goto(base+'/sacola')
+  const products=await(await context.request.get(base+'/api/v1/produtos?tamanho=50')).json()
+  const product=products.content.find(p=>p.quantidadeEstoque>0&&p.ativo)
+  const token=await csrf(context)
+  const cart=await context.request.post(base+`/api/v1/carrinhos/${user.id}/itens`,{headers:{[token.headerName]:token.token},data:{produtoId:product.id,quantidade:1}})
+  assert.equal(cart.status(),200)
+  const added=await cart.json()
+  assert.ok(added.carrinhoItens?.length,'API deve retornar item adicionado')
+  const fetched=await(await context.request.get(base+`/api/v1/carrinhos/${user.id}`)).json()
+  assert.ok(fetched.carrinhoItens?.length,'Item deve persistir no H2')
+  await page.reload()
+  await page.getByText('Pagamento local simulado',{exact:true}).waitFor().catch(async error=>{await page.screenshot({path:`${out}/integrado-checkout-falha-${width}.png`,fullPage:true});console.log('Leituras da sessão:',authReads,'Sessão frontend presente:',await page.evaluate(()=>!!sessionStorage.getItem('vita-fortis-session')));console.log((await page.locator('main').innerText()).slice(0,1600));throw error})
+  await page.getByRole('button',{name:'Revisar pedido'}).click()
+  await page.getByRole('button',{name:'Confirmar pedido'}).click()
+  await page.waitForURL('**/pedidos?novo=*')
+  const orderId=new URL(page.url()).searchParams.get('novo')
+  await page.reload()
+  await page.getByRole('button',{name:`Ver detalhes do pedido #${orderId}`}).click()
+  await page.getByRole('dialog').getByRole('link',{name:'Preciso de ajuda'}).click()
+  await page.getByRole('button',{name:/Pagamentos Cobranças/}).click()
+  await page.getByLabel('Motivo do atendimento').selectOption('Pagamento descontado, mas pedido não aprovado')
+  assert.equal(await page.getByLabel('Vincular pedido').inputValue(),orderId)
+  await page.getByText(/Nenhum canal de contato está disponível/).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Revisar mensagem'}).count(),0)
+  await page.screenshot({path:`${out}/integrado-sac-${width}.png`,fullPage:true})
+  const own=await(await context.request.get(base+'/api/v1/atendimento/pedidos')).json()
+  assert.ok(own.some(p=>String(p.id)===orderId));assert.ok(own.every(p=>p.nomeCliente==='Cliente Homologacao'))
+  const third=await browser.newContext();const thirdPage=await third.newPage()
+  await login(thirdPage,'cliente2@vitafortis.test')
+  assert.equal((await third.request.get(base+'/api/v1/pedidos/'+orderId)).status(),403)
+  assert.equal((await context.request.get(base+'/api/v1/admin/atendimento')).status(),403)
+  assert.equal((await context.request.get(base+'/api/v1/admin/home/rodape')).status(),403)
+  await third.close();await context.close()
+  console.log(`PASSOU integrado React/Spring/H2 ${width}px: login, Home ordem+conteúdo, vídeo persistido+reprodução, rodapé anônimo, checkout LOCAL SIMULADO, SAC e isolamento`)
+ }
+ await adminContext.close()
+} finally {await browser.close()}

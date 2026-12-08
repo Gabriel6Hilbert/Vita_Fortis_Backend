@@ -65,6 +65,7 @@ public class RecuperacaoSenhaService {
             recuperacao.setUtilizadoEm(LocalDateTime.now());
             throw new IllegalArgumentException("O link de recuperação expirou. Solicite um novo.");
         }
+        PoliticaSenha.validar(novaSenha);
         recuperacao.getUsuario().setSenha(encoder.encode(novaSenha));
         recuperacao.setUtilizadoEm(LocalDateTime.now());
         recuperacoes.findAllByUsuarioIdAndUtilizadoEmIsNull(recuperacao.getUsuario().getId())

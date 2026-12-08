@@ -85,6 +85,12 @@ public class Pedido {
     @Column(name = "REFERENCIA_PAGAMENTO", length = 100)
     private String referenciaPagamento;
 
+    @Column(name = "PIX_COPIA_E_COLA", length = 4096)
+    private String pixCopiaECola;
+
+    @Column(name = "PIX_QR_CODE_URL", length = 1024)
+    private String pixQrCodeUrl;
+
     // Compatibilidade com bancos criados antes da remoção do programa de fidelidade.
     // O campo não participa das regras atuais de venda e permanece sempre zerado.
     @Column(name = "PONTOS_GERADOS", nullable = false)

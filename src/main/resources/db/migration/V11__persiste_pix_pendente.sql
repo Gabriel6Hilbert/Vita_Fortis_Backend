@@ -1,0 +1,2 @@
+ALTER TABLE pedido ADD COLUMN pix_copia_e_cola VARCHAR(4096) NULL;
+ALTER TABLE pedido ADD COLUMN pix_qr_code_url VARCHAR(1024) NULL;

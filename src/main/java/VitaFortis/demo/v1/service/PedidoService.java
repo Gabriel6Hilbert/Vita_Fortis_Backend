@@ -152,6 +152,7 @@ public class PedidoService {
         }
         dto.setStatusPagBank(status);
         preencherPix(dto, cobranca);
+        persistirPix(salvo, dto);
         return dto;
     }
 
@@ -187,17 +188,34 @@ public class PedidoService {
         };
         dto.setStatusPagBank(status);
         preencherPix(dto, cobranca);
+        persistirPix(pedido, dto);
         return dto;
     }
 
     private static void preencherPix(PedidoResponseDto dto, com.fasterxml.jackson.databind.JsonNode cobranca) {
         if (!"PIX".equals(dto.getFormaPagamento()) || !"PENDENTE".equals(dto.getStatusPagamento())) return;
         var qr = cobranca.path("qr_code");
-        dto.setPixCopiaECola(qr.path("text").asText(null));
-        String id = qr.path("id").asText();
-        if (id.matches("QRCO_[a-fA-F0-9-]{36}")) {
-            dto.setPixQrCodeUrl("https://sandbox.api.pagseguro.com/qrcode/" + id + "/png");
+        String text = qr.path("text").asText("");
+        if (!text.isBlank() && text.length() <= 4096) dto.setPixCopiaECola(text);
+        for (var link : qr.path("links")) {
+            String href = link.path("href").asText("");
+            if ("image/png".equals(link.path("media").asText())
+                    && href.matches("https://sandbox\\.api\\.pagseguro\\.com/qrcode/QRCO_[a-fA-F0-9-]{36}/png")) {
+                dto.setPixQrCodeUrl(href);
+                break;
+            }
         }
+    }
+
+    private void persistirPix(Pedido pedido, PedidoResponseDto dto) {
+        if (dto.getPixCopiaECola() != null) pedido.setPixCopiaECola(dto.getPixCopiaECola());
+        if (dto.getPixQrCodeUrl() != null) pedido.setPixQrCodeUrl(dto.getPixQrCodeUrl());
+        pedidos.save(pedido);
+    }
+
+    public String modoPagamento() {
+        if (!pagBankSandbox) return "LOCAL_SIMULADO";
+        return pagBankToken == null || pagBankToken.isBlank() ? "INDISPONIVEL" : "PAGBANK_SANDBOX";
     }
 
     public String chavePublicaCartaoSandbox() {
@@ -575,6 +593,11 @@ public class PedidoService {
         dto.setFormaPagamento(pedido.getFormaPagamento());
         dto.setPagBankSandbox(pagBankSandbox && integradoPagBank(pedido));
         dto.setStatusPagamento(pedido.getStatusPagamento().name());
+        if (dto.isPagBankSandbox() && "PIX".equals(pedido.getFormaPagamento())
+                && pedido.getStatusPagamento() == StatusPagamento.PENDENTE) {
+            dto.setPixCopiaECola(pedido.getPixCopiaECola());
+            dto.setPixQrCodeUrl(pedido.getPixQrCodeUrl());
+        }
         dto.setReferenciaPagamentoMascarada(mascararReferencia(pedido.getReferenciaPagamento()));
         dto.setHistoricoStatus(pedido.getHistoricoStatus().stream().map(historico ->
                 new HistoricoStatusPedidoDto(historico.getStatus().name(), historico.getObservacao(),

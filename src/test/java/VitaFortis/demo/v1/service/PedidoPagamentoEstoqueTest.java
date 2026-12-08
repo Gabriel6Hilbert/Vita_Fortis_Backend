@@ -117,6 +117,44 @@ class PedidoPagamentoEstoqueTest {
         verify(cashback, times(1)).creditarPedido(pedido);
     }
 
+    @Test void pixDoProvedorPersisteParaReaberturaSemAprovarOuEstornar() throws Exception {
+        Pedido pedido = pedidoPendente();
+        pedido.getUsuario().setEmail("cliente@teste.com");
+        pedido.setReferenciaPagamento("CHAR_teste");
+        when(usuarios.findByEmail("cliente@teste.com")).thenReturn(Optional.of(pedido.getUsuario()));
+        when(pedidos.bloquearParaAtualizacao(1L)).thenReturn(Optional.of(pedido));
+        when(pedidos.buscarComCupomEColaborador(1L)).thenReturn(Optional.of(pedido));
+        when(pedidos.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pagBankSandbox", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pagBankToken", "token-ficticio");
+        var resposta = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+          {"id":"CHAR_teste","status":"WAITING","amount":{"value":1000,"currency":"BRL"},
+           "qr_code":{"text":"payload-pix-simulado-do-provedor","links":[
+             {"media":"image/png","href":"https://sandbox.api.pagseguro.com/qrcode/QRCO_00000000-0000-0000-0000-000000000000/png"}]}}
+          """);
+        try (var clientes = mockConstruction(PagBankSandboxClient.class,
+                (cliente, contexto) -> when(cliente.consultarCobranca("CHAR_teste")).thenReturn(resposta))) {
+            service.conciliarSandbox(1L, "cliente@teste.com");
+        }
+        assertEquals("payload-pix-simulado-do-provedor", pedido.getPixCopiaECola());
+        var reaberto = service.toDto(pedido);
+        assertEquals(pedido.getPixCopiaECola(), reaberto.getPixCopiaECola());
+        assertEquals(pedido.getPixQrCodeUrl(), reaberto.getPixQrCodeUrl());
+        assertEquals(StatusPagamento.PENDENTE, pedido.getStatusPagamento());
+        verifyNoInteractions(produtos, cashback);
+        pedido.setStatusPagamento(StatusPagamento.APROVADO);
+        assertNull(service.toDto(pedido).getPixCopiaECola());
+    }
+
+    @Test void modoPagamentoNaoExibeCredenciaisNemConfundeLocalComSandbox() {
+        assertEquals("LOCAL_SIMULADO", service.modoPagamento());
+        assertNull(service.chavePublicaCartaoSandbox());
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pagBankSandbox", true);
+        assertEquals("INDISPONIVEL", service.modoPagamento());
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pagBankToken", "token-ficticio");
+        assertEquals("PAGBANK_SANDBOX", service.modoPagamento());
+    }
+
     private Pedido pedidoPendente() {
         Produto produto = new Produto(); produto.setId(10L); produto.setNome("Produto");
         ItemCompra item = new ItemCompra(); item.setProduto(produto); item.setQuantidade(2);

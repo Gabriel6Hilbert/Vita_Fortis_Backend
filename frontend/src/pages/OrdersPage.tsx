@@ -1,6 +1,6 @@
 import { CheckCircle2, Clock3, Eye, Headphones, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthContext'
 import { Empty, ErrorState, Loading } from '../components/States'
 import { api } from '../services/api'
@@ -23,8 +23,6 @@ export function OrdersPage() {
   const [detailError, setDetailError] = useState('')
   const [openingOrderId, setOpeningOrderId] = useState<number | null>(null)
   const [params] = useSearchParams()
-  const location = useLocation()
-  const [checkoutOrder, setCheckoutOrder] = useState<Order | undefined>(location.state?.checkoutOrder)
   const [reconciling, setReconciling] = useState<number | null>(null)
   const requestVersion = useRef(0)
   const detailTrigger = useRef<HTMLButtonElement | null>(null)
@@ -85,7 +83,6 @@ export function OrdersPage() {
     setDetailError('')
     try {
       const order = await api.reconcileSandboxPayment(id)
-      setCheckoutOrder(order)
       setOrders(current => current.map(item => item.id === id ? order : item))
     } catch (e) {
       setDetailError(e instanceof Error ? e.message : 'Não foi possível consultar o pagamento.')
@@ -110,14 +107,16 @@ export function OrdersPage() {
         <header><div><span>Pedido #{order.id}</span><small>Realizado em {date(order.dataPedido)}</small></div><b className={`status ${order.status.toLowerCase()}`}><Clock3 /> {titleCase(order.status)}</b></header>
         {order.statusPagamento === 'PENDENTE' && <div className="payment-pending"><Clock3 /><div><strong>Pagamento aguardando confirmação</strong><span>{titleCase(order.formaPagamento || 'simulado')} {order.referenciaPagamentoMascarada && `• Referência ${order.referenciaPagamentoMascarada}`}</span></div></div>}
         {order.statusPagamento === 'PENDENTE' && order.pagBankSandbox && <div className="checkout-section">
-          {checkoutOrder?.id === order.id && checkoutOrder.pixCopiaECola && <>
-            {checkoutOrder.pixQrCodeUrl && <img src={checkoutOrder.pixQrCodeUrl} width="180" height="180" alt="QR Code Pix de teste" />}
-            <label className="checkout-field">Pix copia e cola <textarea readOnly value={checkoutOrder.pixCopiaECola} /></label>
-          </>}
+          <strong>PagBank sandbox • use somente pagamentos de teste</strong>
+          {order.pixCopiaECola ? <>
+            {order.pixQrCodeUrl && <img src={order.pixQrCodeUrl} width="180" height="180" alt="QR Code Pix do sandbox PagBank" />}
+            <label className="checkout-field">Pix copia e cola <textarea readOnly value={order.pixCopiaECola} /></label>
+          </> : order.formaPagamento === 'PIX' && <p>O provedor ainda não disponibilizou o QR Code deste Pix. Consulte o pagamento ou solicite atendimento.</p>}
           <button type="button" className="button" disabled={reconciling !== null} onClick={() => void reconcile(order.id)}>
             {reconciling === order.id ? 'Consultando…' : 'Consultar pagamento de teste'}
           </button>
         </div>}
+        {order.statusPagamento === 'PENDENTE' && !order.pagBankSandbox && <p className="safe-note">Pagamento local simulado. Este pedido não possui cobrança nem QR Code funcional.</p>}
         {products(order)}
         <footer><span>{titleCase(order.formaRecebimento)} • Pagamento {titleCase(order.statusPagamento)}</span><strong>{money(order.total)}</strong>
           <button className="icon-button" disabled={openingOrderId !== null} aria-label={`Ver detalhes do pedido #${order.id}`} aria-busy={openingOrderId === order.id} onClick={event => void open(order.id, event.currentTarget)}>

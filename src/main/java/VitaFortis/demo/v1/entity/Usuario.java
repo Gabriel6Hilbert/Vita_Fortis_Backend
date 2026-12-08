@@ -43,8 +43,8 @@ public class Usuario {
     private String email;
 
     @NotBlank
-    @Size(max = 60)
-    @Column(name = "SENHA", nullable = false, length = 60)
+    @Size(max = 255)
+    @Column(name = "SENHA", nullable = false, length = 255)
     private String senha;
 
     @NotBlank

@@ -37,6 +37,9 @@
 .sac-preview { padding: 14px; background: #edf4ec; border-radius: 8px; }
 .sac-preview p { margin: 8px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .sac-error { color: #902f22; }
+.sac-message-actions { display: grid; gap: 12px; margin-top: 20px; }
+#sac-message { scroll-margin-top: 180px; }
+.sac-message-actions > .button { min-height: 48px; width: 100%; }
 .sac-faq { scroll-margin-top: 100px; }
 .sac-faq details { margin: 8px 0; }
 .sac-faq summary { padding: 15px 18px; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }

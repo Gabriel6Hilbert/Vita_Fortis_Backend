@@ -23,6 +23,7 @@ public class HomeSecaoDto {
     @Size(max = 120) private String titulo;
     @Size(max = 500) private String subtitulo;
     @Size(max = 500) private String mediaUrl;
+    @Size(max = 500) private String videoUrl;
     @Size(max = 1000) private String texto;
     @Min(1) @Max(20) private int limite;
     @Size(max = 20) private List<Long> produtoIds = new ArrayList<>();

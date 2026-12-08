@@ -17,7 +17,7 @@ class Rcp02MigrationTest {
             statement.execute("create table produto (produto_id bigint primary key, preco decimal(12,2), desc_percent decimal(5,2), desc_valor decimal(12,2))");
         }
 
-        Flyway.configure().dataSource(url, "sa", "").baselineOnMigrate(true).baselineVersion("0").load().migrate();
+        Flyway.configure().dataSource(url, "sa", "").baselineOnMigrate(true).baselineVersion("0").target("2").load().migrate();
 
         try (var connection = DriverManager.getConnection(url, "sa", "")) {
             try (var table = connection.getMetaData().getTables(null, null, "solicitacao_privacidade", new String[]{"TABLE"})) {

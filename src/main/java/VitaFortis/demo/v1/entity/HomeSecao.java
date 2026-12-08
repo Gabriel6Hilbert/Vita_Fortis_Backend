@@ -47,6 +47,10 @@ public class HomeSecao {
     @Column(name = "media_url", length = 500)
     private String mediaUrl;
 
+    @Size(max = 500)
+    @Column(name = "video_url", length = 500)
+    private String videoUrl;
+
     @Size(max = 1000)
     @Column(length = 1000)
     private String texto;

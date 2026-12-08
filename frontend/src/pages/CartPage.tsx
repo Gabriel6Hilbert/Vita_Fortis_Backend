@@ -8,6 +8,7 @@ import { ApiError, api, type OrderInput } from "../services/api";
 import type { Address, AddressInput, Order } from "../types/api";
 import { money } from "../utils/format";
 import { encryptSandboxCard } from "../services/pagbank";
+import { paymentConfig, type PaymentMode } from "../services/payment";
 
 const emptyAddress: AddressInput = {
   apelido: "Casa",
@@ -53,6 +54,8 @@ export function CartPage() {
   );
   const [payment, setPayment] = useState("PIX");
   const [pagBankPublicKey, setPagBankPublicKey] = useState<string>();
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>();
+  const [paymentConfigError, setPaymentConfigError] = useState('');
   const [addressError, setAddressError] = useState("");
   const [addressReload, setAddressReload] = useState(0);
   const [confirmationUncertain, setConfirmationUncertain] = useState(false);
@@ -61,6 +64,14 @@ export function CartPage() {
   const [newAddress, setNewAddress] = useState<AddressInput>(emptyAddress);
   const [cepStatus,setCepStatus]=useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) return;
+    let current = true;
+    paymentConfig().then(config => { if (current) setPaymentMode(config.modo); })
+      .catch(() => { if (current) setPaymentConfigError('Não foi possível verificar o ambiente de pagamento. Recarregue a página para tentar novamente.'); });
+    return () => { current = false; };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -125,6 +136,7 @@ export function CartPage() {
     setConfirmationUncertain(false);
     const confirming = Boolean(reviewing && quote && reviewedInput);
     try {
+      if (!paymentMode || paymentMode === 'INDISPONIVEL') throw new Error(paymentConfigError || 'O serviço de pagamento está indisponível. Tente novamente mais tarde.');
       let selectedAddressId = addressId;
       if (receiving === "ENTREGA" && !selectedAddressId) {
         const address = await api.createAddress(user.id, newAddress);
@@ -144,8 +156,9 @@ export function CartPage() {
         formaPagamento: payment,
       };
       if (!reviewing || !quote || !reviewedInput) {
-        if (input.formaPagamento === "CARTAO") {
+        if (input.formaPagamento === "CARTAO" && paymentMode === 'PAGBANK_SANDBOX') {
           const config = await api.sandboxCardConfig();
+          if (!config.chavePublica) throw new Error('Chave pública do sandbox indisponível. Nenhum pagamento foi iniciado.');
           setPagBankPublicKey(config.chavePublica);
         }
         const result = await api.reviewOrder(input);
@@ -159,6 +172,7 @@ export function CartPage() {
         return;
       }
       if (quote.revisaoVersao == null) throw new Error("A revisão venceu. Revise o pedido novamente.");
+      if (reviewedInput.formaPagamento === 'CARTAO' && paymentMode === 'PAGBANK_SANDBOX' && (!pagBankPublicKey || !cardFields.current)) throw new Error('O formulário de cartão do sandbox não está disponível. Revise o pedido novamente.');
       const cartaoCriptografado = pagBankPublicKey && reviewedInput.formaPagamento === "CARTAO" && cardFields.current
         ? await encryptSandboxCard(cardFields.current, pagBankPublicKey)
         : undefined;
@@ -315,13 +329,12 @@ export function CartPage() {
             <div className="review-alert">
               <strong>Revisão final</strong>
               <span>
-                Confira itens, entrega, pagamento, desconto e total. O pagamento
-                ficará pendente para confirmação administrativa.
+                Confira itens, entrega, pagamento, desconto e total. {paymentMode === 'PAGBANK_SANDBOX' ? 'O resultado será informado pelo PagBank sandbox.' : 'O pagamento local ficará pendente para confirmação administrativa.'}
               </span>
             </div>
           )}
           <div className="checkout-section">
-            <div className="review-alert"><strong>Pagamento simulado — ambiente de homologação</strong><span>Nenhum dado de cartão, CVV ou Pix real é coletado. A conciliação é responsabilidade do perfil ADMIN.</span></div>
+            <div className="review-alert" role="status"><strong>{paymentMode === 'PAGBANK_SANDBOX' ? 'PagBank sandbox — pagamentos de teste' : paymentMode === 'LOCAL_SIMULADO' ? 'Pagamento local simulado' : 'Pagamento indisponível'}</strong><span>{paymentMode === 'PAGBANK_SANDBOX' ? 'Use somente dados de teste autorizados pelo PagBank. Cartões são criptografados pelo SDK do provedor. Nenhuma cobrança real deve ser realizada.' : paymentMode === 'LOCAL_SIMULADO' ? 'Nenhuma cobrança é enviada ao PagBank. Não informe dados de cartão ou Pix. Este ambiente não gera QR Code funcional.' : paymentConfigError || 'Verificando a disponibilidade do serviço de pagamento…'}</span></div>
             <label className="checkout-field">
               Como deseja receber?
               <select

@@ -3,12 +3,16 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { getSupportSettings, type SupportSettings } from '../services/support'
 import { api } from '../services/api'
-import { isAdmin, isCollaborator, type CategorySummary, type GoalSummary, type Product, type StoreInfo } from '../types/api'
+import { isAdmin, isCollaborator, type CategorySummary, type GoalSummary, type Product, type HomeFooter, type HomeSection, type StoreInfo } from '../types/api'
 import { useAuth } from '../app/AuthContext'
 import { useCart } from '../app/CartContext'
 
 export function Layout() {
   const [menu, setMenu] = useState(false); const [megaMenu,setMegaMenu]=useState(false); const [search, setSearch] = useState(''); const [store, setStore] = useState<StoreInfo | null>(null); const [megaCategories,setMegaCategories]=useState<CategorySummary[]>([]); const [megaGoals,setMegaGoals]=useState<GoalSummary[]>([]); const [megaBest,setMegaBest]=useState<Product[]>([])
+  const [institutional, setInstitutional] = useState<HomeSection | null | undefined>()
+  useEffect(() => { api.homeSections().then(sections => setInstitutional(sections.find(section => section.chave === 'INSTITUCIONAL') || null)).catch(() => undefined) }, [])
+  const [footerLabels, setFooterLabels] = useState<HomeFooter | null>(null)
+  useEffect(() => { api.homeFooter().then(setFooterLabels).catch(() => undefined) }, [])
   const [support, setSupport] = useState<SupportSettings | null>(null)
   useEffect(() => {
     let version = 0
@@ -38,13 +42,15 @@ export function Layout() {
   const closeNavigation=()=>{setMegaMenu(false);setMenu(false)}
   const goHome = () => { setSearch(''); closeNavigation() }
   const submit = (event: React.FormEvent) => { event.preventDefault(); const term=search.trim(); navigate(term ? `/catalogo?busca=${encodeURIComponent(term)}` : '/catalogo'); setMenu(false) }
-  return <div className="app-shell">
+  const publicStorefront = !['/admin', '/colaborador'].includes(location.pathname)
+  const commerceSurface = /^\/(catalogo|produto|marcas|objetivos|ofertas|kits|novidades|favoritos)(\/|$)/.test(location.pathname)
+  return <div className={`app-shell${publicStorefront ? ' public-storefront' : ''}${commerceSurface ? ' public-commerce' : ''}`}>
     <a className="skip-link" href="#main">Pular para o conteúdo</a>
     <div className="announcement" aria-label="Informações da loja"><div className="announcement-track">{[0,1].map(group=><div className="announcement-group" key={group} aria-hidden={group === 1 ? true : undefined}>{[0,1].map(item=><span key={item} aria-hidden={item === 1 ? true : undefined}>COMPRA SEGURA <b>•</b> ATENDIMENTO PERSONALIZADO <b>•</b> ENTREGA ACOMPANHADA <b>•</b></span>)}</div>)}</div></div>
     <header className="header">
       <div className="header-main container">
         <button className="menu-toggle" onClick={() => { if (menu) setMegaMenu(false); setMenu(!menu) }} aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menu} aria-controls="main-navigation">{menu ? <X /> : <Menu />}</button>
-        <Link to="/" className="brand" onClick={goHome} aria-label="Vita Fortis Suplementos — início"><img className="brand-official" src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="" width="437" height="465" /></Link>
+        <Link to="/" className="brand" onClick={goHome} aria-label="Vita Fortis Suplementos — início"><img className="brand-official" src="/assets/imagens/logo-vita-fortis-original.jpg" alt="Vita Fortis Suplementos" width="1080" height="719" /></Link>
         {location.pathname.replace(/\/+$/, '').toLowerCase() !== '/catalogo' && <form className="search" onSubmit={submit}><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Busque suplemento, marca ou objetivo" aria-label="Buscar produtos" /><button type="submit" aria-label="Pesquisar"><Search size={18} /></button></form>}
         <div className="header-actions">
           <Link to={user ? '/conta' : '/entrar'} className="header-action" aria-label={user ? 'Minha conta' : 'Entrar'}><UserRound /><span>{user ? user.nome.split(' ')[0] : 'Entrar'}</span></Link>
@@ -60,13 +66,13 @@ export function Layout() {
     </header>
     <main id="main"><Outlet context={support} /></main>
     {support?.whatsappAtivo && support.whatsapp && location.pathname !== '/central-de-atendimento' && <a className="whatsapp-float" href={`https://wa.me/${support.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" aria-label="Falar com a Vita Fortis pelo WhatsApp"><MessageCircle aria-hidden="true" /><span>WhatsApp</span></a>}
-    <footer className="footer"><div className="footer-impact">
+    <footer className="footer">{institutional !== null && <div className="footer-impact" style={institutional?.mediaUrl ? { backgroundImage: `linear-gradient(#0d080780, #0d0807a8), url('${institutional.mediaUrl}')` } : undefined}>
       <span className="footer-impact-brand">
-        <img src="/assets/imagens/logo-vita-fortis-brand.webp" alt="Vita Fortis" width="1390" height="900" loading="lazy" />
+        <img src="/assets/imagens/logo-vita-fortis-original.jpg" alt="Vita Fortis Suplementos" width="1080" height="719" loading="lazy" />
       </span>
-      <p className="footer-impact-motto">#SOMOS TODOS<br /> FORTIS</p>
+      <p className="footer-impact-motto">{institutional?.titulo && !/provisóri|aguardando aprovação/i.test(institutional.titulo) ? institutional.titulo : <>#SOMOS TODOS<br /> FORTIS</>}</p>{institutional?.subtitulo && <p>{institutional.subtitulo}</p>}
       <Link className="button institutional-action" to="/sobre">Conheça a Vita Fortis</Link>
-    </div><div className="container footer-grid"><div><img src="/assets/imagens/logo_vitafortisBarraPesquisaSemFundo.png" alt="Vita Fortis Suplementos" width="190" height="64" /><p>{store?.descricao || 'Suplementos para sua evolução, com escolhas mais simples e conscientes.'}</p></div><div><h3>A marca</h3><Link to="/catalogo">Catálogo</Link><Link to="/sobre">Sobre nós</Link><Link to="/favoritos">Favoritos</Link></div><div><h3>Ajuda e políticas</h3><Link to="/central-de-atendimento">Central de Atendimento</Link><Link to="/central-de-atendimento#faq">Perguntas frequentes</Link><Link to="/politicas">Todas as políticas</Link><Link to="/politica-de-privacidade">Privacidade</Link><Link to="/politica-de-cookies">Cookies</Link><Link to="/termos-de-uso-e-compra">Termos de compra</Link><Link to="/entrega-e-retirada">Entrega e retirada</Link><Link to="/trocas-devolucoes-e-arrependimento">Trocas e devoluções</Link></div><div><h3>Atendimento</h3>{support?.telefoneAtivo && support.telefone && <a href={`tel:+${support.telefone.replace(/\D/g, '')}`}>{support.telefone}</a>}{support?.emailAtivo && support.email && <a href={`mailto:${support.email}`}>{support.email}</a>}{support?.emailAtivo && store?.email && store.email !== support.email && <a href={`mailto:${store.email}`}>{store.email}</a>}<Link to="/contato">Contato e localização</Link><p>Av. Waldyr Soeiro Emrich, N°5230 - Olaria, Belo Horizonte - MG, 30660-560</p></div></div><div className="container copyright">© {new Date().getFullYear()} Vita Fortis.</div></footer>
+    </div>}<div className="container footer-grid"><div><img className="footer-logo" src="/assets/imagens/logo-vita-fortis-original.jpg" alt="Vita Fortis Suplementos" width="1080" height="719" /><p>{store?.descricao || 'Suplementos para sua evolução, com escolhas mais simples e conscientes.'}</p></div><div><h3>A marca</h3><Link to="/catalogo">Catálogo</Link><Link to="/sobre">Sobre nós</Link><Link to="/favoritos">Favoritos</Link></div><div><h3>{footerLabels?.titulo || 'Ajuda e políticas'}</h3><Link to="/central-de-atendimento">{footerLabels?.centralAtendimento || 'Central de Atendimento'}</Link><Link to="/central-de-atendimento#faq">{footerLabels?.perguntasFrequentes || 'Perguntas frequentes'}</Link><Link to="/politicas">{footerLabels?.todasPoliticas || 'Todas as políticas'}</Link><Link to="/politica-de-privacidade">{footerLabels?.privacidade || 'Privacidade'}</Link><Link to="/politica-de-cookies">{footerLabels?.cookies || 'Cookies'}</Link><Link to="/termos-de-uso-e-compra">{footerLabels?.termosCompra || 'Termos de compra'}</Link><Link to="/entrega-e-retirada">{footerLabels?.entregaRetirada || 'Entrega e retirada'}</Link><Link to="/trocas-devolucoes-e-arrependimento">{footerLabels?.trocasDevolucoes || 'Trocas e devoluções'}</Link></div><div><h3>Atendimento</h3>{support?.telefoneAtivo && support.telefone && <a href={`tel:+${support.telefone.replace(/\D/g, '')}`}>{support.telefone}</a>}{support?.emailAtivo && support.email && <a href={`mailto:${support.email}`}>{support.email}</a>}{support?.emailAtivo && store?.email && store.email !== support.email && <a href={`mailto:${store.email}`}>{store.email}</a>}<Link to="/contato">Contato e localização</Link><p>Av. Waldyr Soeiro Emrich, N°5230 - Olaria, Belo Horizonte - MG, 30660-560</p></div></div><div className="container copyright">© {new Date().getFullYear()} Vita Fortis.</div></footer>
 
   </div>
 }

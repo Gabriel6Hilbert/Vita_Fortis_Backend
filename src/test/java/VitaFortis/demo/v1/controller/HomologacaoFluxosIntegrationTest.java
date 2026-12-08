@@ -49,7 +49,7 @@ class HomologacaoFluxosIntegrationTest {
     @Test
     void cadastroAceitaCpfFormatadoERejeitaOMesmoCpfSemMascara() throws Exception {
         var cadastro = new HashMap<>(Map.of("nome", "Cadastro QA", "email", "cadastro-qa@vitafortis.test",
-                "cpf", "935.411.347-80", "senha", "Teste@123"));
+                "cpf", "935.411.347-80", "senha", "amora colhida no quintal"));
         mvc.perform(post("/api/v1/auth/cadastro").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(cadastro)))
                 .andExpect(status().isCreated());

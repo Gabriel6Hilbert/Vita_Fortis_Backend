@@ -24,9 +24,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<Map<String, Object>> arquivoGrande(MaxUploadSizeExceededException ex, HttpServletRequest request) {
-        String mensagem = request.getRequestURI().endsWith("/produtos/imagens")
+        String mensagem = request.getRequestURI().endsWith("/imagens")
                 ? "A imagem deve ter no máximo 5 MB"
-                : "O arquivo deve ter no máximo 10 MB";
+                : "O arquivo excede o limite de upload do servidor. Confira o limite indicado no editor.";
         return resposta(HttpStatus.PAYLOAD_TOO_LARGE, mensagem, null);
     }
 

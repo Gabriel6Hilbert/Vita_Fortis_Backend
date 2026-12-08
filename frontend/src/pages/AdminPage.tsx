@@ -25,6 +25,7 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../app/AuthContext";
 import { ErrorState, Loading } from "../components/States";
 import { api } from "../services/api";
+import { passwordGuidance, validateNewPassword } from '../utils/passwordPolicy'
 import type { OrderFilters } from "../services/api";
 import { StockEditor } from "../components/StockEditor";
 import { CatalogAdmin } from "../components/CatalogAdmin";
@@ -1417,6 +1418,7 @@ function AdminPanel() {
             setCollaboratorSaving(true);
             setCollaboratorError("");
             try {
+              validateNewPassword(collaboratorForm.senha);
               await api.createCollaborator(collaboratorForm);
               setCollaboratorOpen(false);
               setCollaboratorForm({ nome: "", email: "", senha: "", cpf: "", telefone: "" });
@@ -1435,8 +1437,9 @@ function AdminPanel() {
               {(["nome", "email", "cpf", "telefone", "senha"] as const).map(key => <label key={key}>
                 {key === "cpf" ? "CPF" : titleCase(key)}
                 <input required={key !== "telefone"} type={key === "senha" ? "password" : key === "email" ? "email" : "text"}
-                  minLength={key === "senha" ? 8 : undefined} maxLength={key === "senha" ? 72 : undefined}
+                  autoComplete={key === "senha" ? "new-password" : undefined} aria-describedby={key === "senha" ? "colaborador-senha-ajuda" : undefined}
                   value={collaboratorForm[key]} onChange={e => setCollaboratorForm(current => ({ ...current, [key]: e.target.value }))} />
+                {key === "senha" && <small id="colaborador-senha-ajuda">{passwordGuidance}</small>}
               </label>)}
             </fieldset>
             {collaboratorError && <p className="form-error" role="alert">{collaboratorError}</p>}

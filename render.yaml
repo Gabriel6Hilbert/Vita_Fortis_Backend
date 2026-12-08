@@ -6,6 +6,13 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /
     envVars:
+      # Uploads de vídeo persistem no banco, nunca no disco efêmero.
+      - key: HOME_VIDEO_MAX_BYTES
+        value: "26214400"
+      - key: UPLOAD_MAX_FILE_SIZE
+        value: "26MB"
+      - key: UPLOAD_MAX_REQUEST_SIZE
+        value: "27MB"
       - key: DB_URL
         sync: false
       - key: DB_USERNAME
