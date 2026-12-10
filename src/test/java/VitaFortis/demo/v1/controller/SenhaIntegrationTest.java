@@ -51,7 +51,7 @@ class SenhaIntegrationTest {
         mvc.perform(cadastro(frase)).andExpect(status().isCreated()).andExpect(jsonPath("$.senha").doesNotExist());
         assertTrue(usuarios.findByEmail(EMAIL).orElseThrow().getSenha().startsWith("{pbkdf2-sha256-v1}"));
         mvc.perform(login(Normalizer.normalize(frase, Normalizer.Form.NFD))).andExpect(status().isOk());
-        mvc.perform(login(frase + "x")).andExpect(status().isForbidden());
+        mvc.perform(login(frase + "x")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -72,7 +72,7 @@ class SenhaIntegrationTest {
         String nova = "nuvens deslizam pelo morro";
         mvc.perform(body(put("/api/v1/me/senha").session(sessao), Map.of("senhaAtual", antiga, "novaSenha", nova)))
                 .andExpect(status().isNoContent());
-        mvc.perform(login(antiga)).andExpect(status().isForbidden());
+        mvc.perform(login(antiga)).andExpect(status().isUnauthorized());
         mvc.perform(login(nova)).andExpect(status().isOk());
     }
 
@@ -89,7 +89,7 @@ class SenhaIntegrationTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(login(inicial)).andExpect(status().isOk());
         mvc.perform(body(post(RESET), Map.of("token", token.getValue(), "novaSenha", nova))).andExpect(status().isOk());
-        mvc.perform(login(inicial)).andExpect(status().isForbidden());
+        mvc.perform(login(inicial)).andExpect(status().isUnauthorized());
         mvc.perform(login(nova)).andExpect(status().isOk());
         mvc.perform(body(post(RESET), Map.of("token", token.getValue(), "novaSenha", inicial))).andExpect(status().isBadRequest());
     }

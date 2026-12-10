@@ -6,6 +6,7 @@ import { useCart } from "../app/CartContext";
 import { Empty, ErrorState, Loading } from "../components/States";
 import { ApiError, api, type OrderInput } from "../services/api";
 import type { Address, AddressInput, Order } from "../types/api";
+import { UFS, validateAddress } from "../utils/customerValidation";
 import { money } from "../utils/format";
 import { encryptSandboxCard } from "../services/pagbank";
 import { paymentConfig, type PaymentMode } from "../services/payment";
@@ -21,9 +22,10 @@ const emptyAddress: AddressInput = {
   uf: "",
   principal: true,
 };
-const UFS = ["MG", "SP", "RJ", "ES"];
+
 
 export function CartPage() {
+  const cepRequest=useRef(0);
   const cardFields = useRef<HTMLFieldSetElement>(null);
   const removalDialog = useRef<HTMLDialogElement>(null);
   const [removal, setRemoval] = useState<{ message: string; confirm: () => void } | null>(null);
@@ -41,7 +43,9 @@ export function CartPage() {
     remove,
     clear,
     refresh,
+    pendingGuest, retryTransfer, correctGuest, discardGuest,
   } = useCart();
+  const [couponBusy,setCouponBusy]=useState(false);
   const [coupon, setCoupon] = useState("");
   const [message, setMessage] = useState("");
   const [ordering, setOrdering] = useState(false);
@@ -62,6 +66,11 @@ export function CartPage() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState<number | undefined>();
   const [newAddress, setNewAddress] = useState<AddressInput>(emptyAddress);
+  const [cepChecked,setCepChecked]=useState('');
+  const [cepUnavailable,setCepUnavailable]=useState(false);
+  const [cepManual,setCepManual]=useState(false);
+  const [cepBusy,setCepBusy]=useState(false);
+  const [cepInvalid,setCepInvalid]=useState(false);
   const [cepStatus,setCepStatus]=useState('');
   const navigate = useNavigate();
 
@@ -112,9 +121,11 @@ export function CartPage() {
         <ErrorState message={cartError} retry={refresh} />
       </div>
     );
+  const pendingPanel = pendingGuest.length > 0 && <section className="review-alert" role="alert"><strong>Itens preservados da sacola de visitante</strong><p>{cartError || "Confira os itens que ainda não foram transferidos."}</p>{pendingGuest.map(item=><div key={item.itemId}><span>{item.produtoNome} — {item.quantidade} unidade(s)</span><button type="button" disabled={loading} onClick={()=>void correctGuest(item.itemId,Math.max(1,item.quantidade-1)).catch(error=>setMessage(error.message))}>Corrigir quantidade de {item.produtoNome}</button><button type="button" disabled={loading} onClick={()=>discardGuest(item.itemId)}>Remover item preservado</button></div>)}<button type="button" className="button secondary" disabled={loading} onClick={()=>void retryTransfer()}>Tentar transferência novamente</button>{message&&<p>{message}</p>}</section>;
   if (!cart?.carrinhoItens.length)
     return (
       <div className="page container">
+        {pendingPanel}
         <Empty
           title="Sua sacola está vazia"
           text="Explore o catálogo para encontrar produtos para seu objetivo."
@@ -139,6 +150,13 @@ export function CartPage() {
       if (!paymentMode || paymentMode === 'INDISPONIVEL') throw new Error(paymentConfigError || 'O serviço de pagamento está indisponível. Tente novamente mais tarde.');
       let selectedAddressId = addressId;
       if (receiving === "ENTREGA" && !selectedAddressId) {
+        validateAddress(newAddress);
+        if(cepBusy)throw new Error("Aguarde a consulta do CEP.");
+        const checked=cepChecked===newAddress.cep;
+        const postal=checked?(cepInvalid?'INVALID':cepUnavailable?'UNAVAILABLE':'FOUND'):await lookupCep();
+        if(postal==='INVALID'||!postal)throw new Error("CEP não encontrado. Confira o CEP antes de continuar.");
+        if(postal==='UNAVAILABLE'&&!cepManual)throw new Error("Consulta de CEP indisponível. Confira o endereço e marque a confirmação manual antes de continuar.");
+        if(cepInvalid)throw new Error("CEP não encontrado. Confira o CEP antes de continuar.");
         const address = await api.createAddress(user.id, newAddress);
         selectedAddressId = address.id;
         setAddresses((current) => [...current, address]);
@@ -212,13 +230,16 @@ export function CartPage() {
 
   const applyCoupon = async () => {
     if (!user) { setMessage('Entre na sua conta para aplicar um cupom.'); return; }
+    if (!coupon.trim()) { setMessage('Informe um código de cupom ou use Remover cupom.'); return; }
+    if (couponBusy) return;
+    setCouponBusy(true);
     try {
       await api.applyCoupon(user.id, coupon.trim());
       await refresh();
       setMessage("Cupom aplicado.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Cupom inválido.");
-    }
+    } finally { setCouponBusy(false); }
   };
 
   const clearCart = async () => {
@@ -237,13 +258,27 @@ export function CartPage() {
     }
   };
 
-  const field = (key: keyof AddressInput, value: string) =>
+  const field = (key: keyof AddressInput, value: string) => {
+    if(key==='cep'){cepRequest.current+=1;setCepBusy(false);setCepInvalid(false);setCepUnavailable(false);setCepManual(false);setCepChecked('');setCepStatus('');}
     setNewAddress((current) => ({ ...current, [key]: value }));
+  };
   const changeCart = async (action: () => Promise<void>) => {
     setReviewing(false); setQuote(null); setReviewedInput(null);
     try { await action(); } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível atualizar a sacola.'); }
   };
-  const lookupCep=async()=>{const cep=newAddress.cep.replace(/\D/g,'');if(cep.length!==8){setCepStatus('Informe os 8 dígitos do CEP.');return}setCepStatus('Consultando CEP…');try{const response=await fetch(`https://viacep.com.br/ws/${cep}/json/`,{signal:AbortSignal.timeout(20_000)});if(!response.ok)throw new Error();const data=await response.json();if(data.erro)throw new Error();setNewAddress(current=>({...current,cep,logradouro:data.logradouro||current.logradouro,bairro:data.bairro||current.bairro,cidade:data.localidade||current.cidade,uf:data.uf||current.uf}));setCepStatus('Endereço localizado. Confira o número e os dados.') }catch{setCepStatus('CEP não encontrado. Confira e tente novamente.')}};
+  const lookupCep=async()=>{
+    const cep=newAddress.cep.replace(/\D/g,'');const version=++cepRequest.current;
+    if(!/^\d{8}$/.test(cep)||/^(\d)\1{7}$/.test(cep)){setCepInvalid(true);setCepStatus('Informe um CEP válido com 8 dígitos.');setCepChecked(cep);return 'INVALID';}
+    setCepBusy(true);setCepInvalid(false);setCepUnavailable(false);setCepStatus('Consultando CEP…');
+    try{
+      const response=await fetch(`https://viacep.com.br/ws/${cep}/json/`,{signal:AbortSignal.timeout(20_000)});
+      if(!response.ok)throw new Error();const data=await response.json();if(version!==cepRequest.current)return;
+      setCepChecked(cep);if(data.erro){setCepInvalid(true);setCepStatus('CEP não encontrado. Confira e tente novamente.');return 'INVALID';}
+      setNewAddress(current=>({...current,cep,logradouro:data.logradouro||current.logradouro,bairro:data.bairro||current.bairro,cidade:data.localidade||current.cidade,uf:data.uf||current.uf}));setCepStatus('Endereço localizado. Confira o número e os dados.');return 'FOUND';
+    }catch{if(version!==cepRequest.current)return;setCepChecked(cep);setCepUnavailable(true);setCepStatus('Consulta de CEP indisponível. Confira os dados preenchidos antes de continuar.');return 'UNAVAILABLE';}
+    finally{if(version===cepRequest.current)setCepBusy(false);}
+  };
+
 
   return (
     <div className="page container">
@@ -258,6 +293,7 @@ export function CartPage() {
           <button className="button primary" onClick={() => removal?.confirm()}>Remover</button>
         </form>
       </dialog>
+      {pendingPanel}
       <form className="cart-layout" onSubmit={finish}>
         <section className="cart-items">
           {cart.carrinhoItens.map((original) => { const priced = quote?.itens.find(item => item.produtoId === original.produtoId); const item = priced ? { ...original, precoUnitario: priced.precoUnitario, subtotal: priced.subtotal } : original; return (
@@ -284,7 +320,7 @@ export function CartPage() {
                     onClick={() =>
                       void changeCart(() => update(item.itemId, Math.max(1, item.quantidade - 1)))
                     }
-                    aria-label="Diminuir"
+                    disabled={loading || ordering || item.quantidade<=1} aria-label="Diminuir quantidade"
                   >
                     <Minus />
                   </button>
@@ -292,7 +328,7 @@ export function CartPage() {
                   <button
                     type="button"
                     onClick={() => void changeCart(() => update(item.itemId, item.quantidade + 1))}
-                    aria-label="Aumentar"
+                    disabled={loading || ordering} aria-label="Aumentar quantidade"
                   >
                     <Plus />
                   </button>
@@ -318,7 +354,7 @@ export function CartPage() {
             onClick={() => {
               requestRemoval("Remover todos os produtos da sacola?", () => { void clearCart(); });
             }}
-            disabled={clearing}
+            disabled={clearing || loading || ordering}
           >
             <Trash2 size={16} /> {clearing ? "Limpando…" : "Limpar sacola"}
           </button>
@@ -334,7 +370,7 @@ export function CartPage() {
             </div>
           )}
           <div className="checkout-section">
-            <div className="review-alert" role="status"><strong>{paymentMode === 'PAGBANK_SANDBOX' ? 'PagBank sandbox — pagamentos de teste' : paymentMode === 'LOCAL_SIMULADO' ? 'Pagamento local simulado' : 'Pagamento indisponível'}</strong><span>{paymentMode === 'PAGBANK_SANDBOX' ? 'Use somente dados de teste autorizados pelo PagBank. Cartões são criptografados pelo SDK do provedor. Nenhuma cobrança real deve ser realizada.' : paymentMode === 'LOCAL_SIMULADO' ? 'Nenhuma cobrança é enviada ao PagBank. Não informe dados de cartão ou Pix. Este ambiente não gera QR Code funcional.' : paymentConfigError || 'Verificando a disponibilidade do serviço de pagamento…'}</span></div>
+            <div className="review-alert" role="status"><strong>{!user ? 'Entre para finalizar' : paymentMode === 'PAGBANK_SANDBOX' ? 'PagBank sandbox — pagamentos de teste' : paymentMode === 'LOCAL_SIMULADO' ? 'Pagamento local simulado' : 'Pagamento indisponível'}</strong><span>{!user ? 'Entre na sua conta para verificar as opções de pagamento.' : paymentMode === 'PAGBANK_SANDBOX' ? 'Use somente dados de teste autorizados pelo PagBank. Cartões são criptografados pelo SDK do provedor. Nenhuma cobrança real deve ser realizada.' : paymentMode === 'LOCAL_SIMULADO' ? 'Nenhuma cobrança é enviada ao PagBank. Não informe dados de cartão ou Pix. Este ambiente não gera QR Code funcional.' : paymentMode === 'INDISPONIVEL' ? 'O serviço de pagamento está indisponível neste ambiente. Tente novamente mais tarde.' : paymentConfigError || 'Verificando a disponibilidade do serviço de pagamento…'}</span></div>
             <label className="checkout-field">
               Como deseja receber?
               <select
@@ -382,10 +418,11 @@ export function CartPage() {
                       onChange={(event) =>
                         field("cep", event.target.value.replace(/\D/g, ""))
                       }
-                      onBlur={()=>void lookupCep()}
+                      onBlur={()=>{if(cepChecked!==newAddress.cep)void lookupCep()}}
                     />
-                    {cepStatus&&<small>{cepStatus}</small>}
+                    {cepStatus&&<small role="status">{cepStatus}</small>}
                   </label>
+                  {cepUnavailable&&<label className="check-row full"><input type="checkbox" aria-label="Confirmação manual do endereço" checked={cepManual} onChange={event=>setCepManual(event.target.checked)}/> Conferi manualmente o CEP e os dados do endereço; a consulta está indisponível.</label>}
                   <label>
                     Endereço (rua ou avenida)
                     <input
@@ -487,10 +524,11 @@ export function CartPage() {
                 placeholder="Digite o código"
               />
             </label>
-            <button type="button" disabled={reviewing || ordering} onClick={applyCoupon}>
+            <button type="button" disabled={reviewing || ordering || couponBusy} onClick={applyCoupon}>
               Aplicar
             </button>
           </div>
+          {cart.cupomId && <button type="button" className="text-button" disabled={reviewing || ordering || couponBusy} onClick={async()=>{if(!user||couponBusy)return;setCouponBusy(true);try{await api.removeCoupon(user.id);setCoupon('');await refresh();setMessage('Cupom removido. Totais recalculados.')}catch(error){setMessage(error instanceof Error?error.message:'Não foi possível remover o cupom.')}finally{setCouponBusy(false)}}}>Remover cupom</button>}
           {((reviewing ? quote?.cashbackColaborador : cart.cashbackColaborador) || 0) > 0 && (
             <p className="cashback-disclosure">
               Este pedido gerará {money(reviewing ? quote?.cashbackColaborador : cart.cashbackColaborador)} de cashback
@@ -520,9 +558,9 @@ export function CartPage() {
               Voltar e editar
             </button>
           )}
-          <button className="button primary" disabled={ordering || confirmationUncertain || (receiving === "ENTREGA" && Boolean(addressError)) || (reviewing && quote?.revisaoVersao == null)}>
+          <button className="button primary" disabled={ordering || loading || couponBusy || pendingGuest.length>0 || Boolean(user && receiving === "ENTREGA" && !addressId && (cepBusy || cepInvalid)) || confirmationUncertain || (receiving === "ENTREGA" && Boolean(addressError)) || (reviewing && quote?.revisaoVersao == null)}>
             {ordering ? (
-              "Finalizando…"
+              reviewing ? "Finalizando…" : "Revisando…"
             ) : reviewing ? (
               <>
                 Confirmar pedido <ArrowRight size={18} />

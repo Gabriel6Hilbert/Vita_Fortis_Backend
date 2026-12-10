@@ -21,6 +21,7 @@ export function OrdersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [detailError, setDetailError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
   const [openingOrderId, setOpeningOrderId] = useState<number | null>(null)
   const [params] = useSearchParams()
   const [reconciling, setReconciling] = useState<number | null>(null)
@@ -102,16 +103,20 @@ export function OrdersPage() {
     <header className="page-header compact"><span className="eyebrow">Histórico de compras</span><h1>Meus pedidos</h1><p>Acompanhe os produtos, o pagamento, a forma de recebimento e cada atualização da compra.</p></header>
     {newOrder && <div className="success-banner" role="status"><CheckCircle2 /><div><strong>Pedido #{newOrder.id} criado!</strong><span>{newOrder.statusPagamento === 'APROVADO' ? 'Pagamento aprovado.' : newOrder.statusPagamento === 'PENDENTE' ? 'Pagamento aguardando confirmação.' : `Pagamento ${titleCase(newOrder.statusPagamento)}.`}</span><Link className="text-link" to={`/central-de-atendimento?pedido=${newOrder.id}`}>Preciso de ajuda</Link></div></div>}
     {detailError && <p className="commerce-feedback error" role="alert">{detailError}</p>}
+    {copyMessage && <p className="commerce-feedback" role="status">{copyMessage}</p>}
     {loading ? <Loading /> : error ? <ErrorState message={error} retry={load} /> : !orders.length ? <><Empty title="Nenhum pedido ainda" text="Quando você finalizar sua primeira compra, ela aparecerá aqui." /><div className="center"><Link className="button primary" to="/catalogo">Ir ao catálogo</Link></div></> :
       <div className="order-list">{orders.map(order => <article className="order-card" key={order.id}>
         <header><div><span>Pedido #{order.id}</span><small>Realizado em {date(order.dataPedido)}</small></div><b className={`status ${order.status.toLowerCase()}`}><Clock3 /> {titleCase(order.status)}</b></header>
         {order.statusPagamento === 'PENDENTE' && <div className="payment-pending"><Clock3 /><div><strong>Pagamento aguardando confirmação</strong><span>{titleCase(order.formaPagamento || 'simulado')} {order.referenciaPagamentoMascarada && `• Referência ${order.referenciaPagamentoMascarada}`}</span></div></div>}
-        {order.statusPagamento === 'PENDENTE' && order.pagBankSandbox && <div className="checkout-section">
+        {['PENDENTE','APROVADO'].includes(order.statusPagamento) && order.pagBankSandbox && <div className="checkout-section">
           <strong>PagBank sandbox • use somente pagamentos de teste</strong>
-          {order.pixCopiaECola ? <>
+          {order.statusPagamento === 'PENDENTE' && order.pixCopiaECola ? <>
             {order.pixQrCodeUrl && <img src={order.pixQrCodeUrl} width="180" height="180" alt="QR Code Pix do sandbox PagBank" />}
+            {order.pixExpiraEm && <p>Vencimento do Pix: {date(order.pixExpiraEm)}</p>}
             <label className="checkout-field">Pix copia e cola <textarea readOnly value={order.pixCopiaECola} /></label>
-          </> : order.formaPagamento === 'PIX' && <p>O provedor ainda não disponibilizou o QR Code deste Pix. Consulte o pagamento ou solicite atendimento.</p>}
+            <button type="button" className="button secondary" onClick={async()=>{try{await navigator.clipboard.writeText(order.pixCopiaECola!);setCopyMessage('Código Pix copiado.')}catch{setCopyMessage('Não foi possível copiar automaticamente. Selecione o código no campo Pix copia e cola e copie manualmente.')}}}>Copiar código Pix</button>
+          </> : order.statusPagamento === 'PENDENTE' && order.formaPagamento === 'PIX' && <p>O provedor ainda não disponibilizou o QR Code deste Pix. Consulte o pagamento ou solicite atendimento.</p>}
+          <p>Esta consulta atualiza o resultado informado pelo provedor. Solicitar reembolso no atendimento não confirma estorno.</p>
           <button type="button" className="button" disabled={reconciling !== null} onClick={() => void reconcile(order.id)}>
             {reconciling === order.id ? 'Consultando…' : 'Consultar pagamento de teste'}
           </button>

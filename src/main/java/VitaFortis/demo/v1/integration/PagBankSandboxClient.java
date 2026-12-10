@@ -27,6 +27,16 @@ public final class PagBankSandboxClient {
                 "payment_method", Map.of("type", "PIX")));
     }
 
+    public JsonNode criarPix(String referencia, BigDecimal total, Cliente cliente, String expiracao) {
+        return criar(referencia, cliente, Map.of("amount", valor(total),
+                "payment_method", Map.of("type", "PIX", "pix", Map.of("expiration_date", expiracao))));
+    }
+
+    public JsonNode consultarPedido(String id) {
+        return http.get().uri("/orders/{id}", id).accept(MediaType.APPLICATION_JSON)
+                .retrieve().body(JsonNode.class);
+    }
+
     public String consultarChaveCartao() {
         JsonNode resposta = http.get().uri("/public-keys/card")
                 .accept(MediaType.APPLICATION_JSON).retrieve().body(JsonNode.class);

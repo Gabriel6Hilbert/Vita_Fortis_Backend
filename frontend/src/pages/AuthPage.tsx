@@ -3,6 +3,7 @@ import { Eye, EyeOff, LockKeyhole, Mail, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../app/AuthContext'
+import { validatePhone, phoneGuidance } from '../utils/customerValidation'
 import { api } from '../services/api'
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset'
@@ -63,6 +64,7 @@ export function AuthPage() {
       const email = String(data.get('email')).trim()
       const senha = String(data.get('senha'))
       if (mode === 'register') {
+        validatePhone(String(data.get('telefone') || ''))
         const cpf = String(data.get('cpf'))
         if (!validCpf(cpf)) {
           setCpfError('Informe um CPF válido.')
@@ -98,7 +100,7 @@ export function AuthPage() {
       <h2>{title}</h2><p>{description}</p>
       {(mode === 'login' || mode === 'register') && <div className="auth-switch"><button className={mode === 'login' ? 'active' : ''} disabled={busy} onClick={() => changeMode('login')}>Entrar</button><button className={mode === 'register' ? 'active' : ''} disabled={busy} onClick={() => changeMode('register')}>Cadastrar</button></div>}
       <form key={mode} onSubmit={submit} aria-busy={busy} className="form">
-        {mode === 'register' && <><label>Nome completo<input name="nome" required maxLength={120} autoComplete="name" /></label><div className="form-row"><label>CPF<input name="cpf" required placeholder="000.000.000-00" inputMode="numeric" maxLength={14} onChange={e=>{e.currentTarget.value=maskCpf(e.currentTarget.value);setCpfError('')}} onBlur={e=>setCpfError(validCpf(e.currentTarget.value)?'':'Informe um CPF válido.')} aria-invalid={Boolean(cpfError)}/>{cpfError&&<small role="alert" className="field-error">{cpfError}</small>}</label><label>Telefone<input name="telefone" maxLength={20} autoComplete="tel" /></label></div></>}
+        {mode === 'register' && <><label>Nome completo<input name="nome" required maxLength={120} autoComplete="name" /></label><div className="form-row"><label>CPF<input name="cpf" required placeholder="000.000.000-00" inputMode="numeric" maxLength={14} onChange={e=>{e.currentTarget.value=maskCpf(e.currentTarget.value);setCpfError('')}} onBlur={e=>setCpfError(validCpf(e.currentTarget.value)?'':'Informe um CPF válido.')} aria-invalid={Boolean(cpfError)}/>{cpfError&&<small role="alert" className="field-error">{cpfError}</small>}</label><label>Telefone<input name="telefone" aria-label="Telefone" type="tel" maxLength={20} autoComplete="tel" aria-describedby="register-phone-help" /><small id="register-phone-help">{phoneGuidance}</small></label></div></>}
         {mode !== 'reset' && <label>E-mail<input name="email" defaultValue={mode === 'login' ? registeredEmail : undefined} required type="email" autoComplete="email" /></label>}
         {(mode === 'login' || mode === 'register' || mode === 'reset') && <label>Senha<div className="password-field"><input name="senha" required type={show ? 'text' : 'password'} aria-describedby={mode === 'login' ? undefined : 'auth-senha-ajuda'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /><button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>{show ? <EyeOff /> : <Eye />}</button></div>{mode !== 'login' && <small id="auth-senha-ajuda">{passwordGuidance}</small>}</label>}
         {mode === 'reset' && <label>Confirmar nova senha<input name="confirmacao" required type={show ? 'text' : 'password'} autoComplete="new-password" /></label>}

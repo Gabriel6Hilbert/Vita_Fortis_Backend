@@ -11,7 +11,7 @@ import { favoriteIds, toggleFavorite } from '../utils/commerce'
 import { ProductImage } from './ProductImage'
 
 export function ProductCard({ product }: { product: Product }) {
-  const { user } = useAuth(); const { add } = useCart(); const [busy, setBusy] = useState(false); const [favorite, setFavorite] = useState(() => favoriteIds().includes(product.id)); const [added, setAdded] = useState(false)
+  const { user } = useAuth(); const { add, loading:cartBusy } = useCart(); const [busy, setBusy] = useState(false); const [favorite, setFavorite] = useState(() => favoriteIds().includes(product.id)); const [added, setAdded] = useState(false)
   useEffect(() => { if (user) api.favorites(user.id).then((items) => setFavorite(items.some((item) => item.id === product.id))).catch(() => undefined) },[user,product.id])
   const discounted = Number(product.precoFinal) < Number(product.preco)
   const discountPercent = discounted
@@ -37,10 +37,10 @@ export function ProductCard({ product }: { product: Product }) {
       <Link to={`/produto/${product.id}`}><h3>{product.nome}</h3></Link>
       {product.kit && kitContents && <p className="kit-contents">Inclui: {kitContents}</p>}
       {kitSavings > 0 && <p className="kit-savings">Separado: <del>{money(separateValue)}</del> <strong>Economize {money(kitSavings)}</strong></p>}
-      <div className="availability"><Check size={14} /> {product.ativo ? 'Disponível' : 'Indisponível'}</div>
+      <div className="availability"><Check size={14} /> {!product.ativo ? 'Indisponível' : product.quantidadeEstoque > 0 ? 'Disponível' : 'Esgotado'}</div>
       <div className="price-row">
         <div>{discounted && <small>{money(product.preco)}</small>}<strong>{money(product.precoFinal)}</strong></div>
-        <button className="icon-button filled" onClick={handleAdd} disabled={busy || product.quantidadeEstoque <= 0} aria-label={`Adicionar ${product.nome} à sacola`}>{added ? <Check size={19} /> : <ShoppingBag size={19} />}</button>
+        <button className="icon-button filled" onClick={handleAdd} disabled={busy || cartBusy || !product.ativo || product.quantidadeEstoque <= 0} aria-label={`Adicionar ${product.nome} à sacola`}>{added ? <Check size={19} /> : <ShoppingBag size={19} />}</button>
       </div>
       <Link className="text-link" to={`/produto/${product.id}`}>Ver detalhes <ArrowRight size={15} /></Link>
     </div>

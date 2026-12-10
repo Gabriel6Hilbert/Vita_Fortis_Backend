@@ -40,11 +40,13 @@ public class PedidoService {
     private final CashbackService cashback;
     private final ApplicationEventPublisher eventos;
     private final CarrinhoService carrinhos;
+    private final PagamentoTentativaService tentativas;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PedidoService.class);
 
     public PedidoService(PedidoRepository pedidos, UsuarioRepository usuarios, ProdutoRepository produtos,
                          CupomRepository cupons, EnderecoService enderecos, FreteService fretes,
                          PagamentoGateway pagamentos, CashbackService cashback, CupomRegrasService regrasCupom,
-                         ApplicationEventPublisher eventos, CarrinhoService carrinhos) {
+                         ApplicationEventPublisher eventos, CarrinhoService carrinhos, PagamentoTentativaService tentativas) {
         this.regrasCupom = regrasCupom;
         this.pedidos = pedidos;
         this.usuarios = usuarios;
@@ -56,22 +58,53 @@ public class PedidoService {
         this.cashback = cashback;
         this.eventos = eventos;
         this.carrinhos = carrinhos;
+        this.tentativas = tentativas;
     }
 
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED,
-            noRollbackFor = RevisaoDivergenteException.class)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PedidoResponseDto criar(PedidoRequestDto dto, String emailAutenticado) {
+        // Commit da intenção antes da chamada remota, sem transação suspensa segurando locks/FKs.
+        PedidoResponseDto preparado = tentativas.executar(() -> prepararPedido(dto, emailAutenticado));
+        if (!pagBankSandbox) return preparado;
+        return tentativas.executar(() -> {
+            Usuario usuario = usuarioAutenticado(emailAutenticado);
+            usuarios.findParaAtualizacao(usuario.getId());
+            Pedido pedido = buscarParaAtualizacao(preparado.getId());
+            if (!pedido.getUsuario().getId().equals(usuario.getId())) throw new AccessDeniedException("Acesso negado");
+            if (pedido.getReferenciaPagamento() != null || pedido.getStatusPagamento() != StatusPagamento.PENDENTE)
+                return toDto(pedido);
+            var carrinho = carrinhos.reconciliarParaPedido(usuario.getId(), emailAutenticado).carrinho();
+            return cobrarSandbox(pedido, java.util.Objects.equals(carrinho.getVersao(), dto.getRevisaoVersao()) ? carrinho : null,
+                    usuario, dto.getCartaoCriptografado());
+        });
+    }
+
+    private PedidoResponseDto prepararPedido(PedidoRequestDto dto, String emailAutenticado) {
         Usuario usuario = usuarioAutenticado(emailAutenticado);
         if (!usuario.getId().equals(dto.getUsuarioId())) {
             throw new AccessDeniedException("Nao e permitido criar pedido para outro usuario");
         }
         CarrinhoService.ResultadoReconciliacao reconciliacao = carrinhos.reconciliarParaPedido(usuario.getId(), emailAutenticado);
         Carrinho carrinho = reconciliacao.carrinho();
+        if (pagBankSandbox && dto.getRevisaoVersao() != null) {
+            var anterior = pedidos.findByChaveIdempotencia(chaveTentativa(carrinho, dto.getRevisaoVersao()));
+            if (anterior.isPresent()) {
+                Pedido existente = anterior.get();
+                if (!existente.getUsuario().getId().equals(usuario.getId())) throw new AccessDeniedException("Acesso negado");
+                if (!java.util.Objects.equals(existente.getAssinaturaRevisao(), assinaturaRevisao(dto)))
+                    throw new RevisaoDivergenteException("Já existe uma tentativa para esta revisão. Consulte o pedido #"
+                            + existente.getId() + " antes de alterar o pagamento ou recebimento.");
+                return toDto(existente);
+            }
+        }
         if (dto.getRevisaoVersao() == null || !reconciliacao.alteracoesPreco().isEmpty()
                 || !dto.getRevisaoVersao().equals(carrinho.getVersao())) {
             throw new RevisaoDivergenteException("A sacola mudou desde a revisão. Confira os valores atualizados antes de confirmar.");
         }
         validarSolicitacaoContraCarrinho(dto, carrinho);
+        if (pagBankSandbox) pedidos.findFirstByUsuarioIdAndChaveIdempotenciaIsNotNullAndReferenciaPagamentoIsNullAndStatusPagamento(usuario.getId(), StatusPagamento.PENDENTE)
+                .ifPresent(anterior -> { throw new RevisaoDivergenteException(
+                        "Há um pagamento inconclusivo. Consulte o pedido #" + anterior.getId() + " antes de iniciar outro."); });
         Pedido pedido = novoPedido(usuario, dto);
         BigDecimal subtotal = adicionarItens(pedido, dto.getItens());
         Cupom cupom = obterCupom(dto.getCupomId(), subtotal, true);
@@ -91,7 +124,20 @@ public class PedidoService {
             throw new IllegalArgumentException("O cartão de sandbox não está habilitado.");
         }
         if (pagBankSandbox) {
-            return cobrarSandbox(pedido, carrinho, usuario, dto.getCartaoCriptografado());
+            if (pagBankToken == null || pagBankToken.isBlank()) throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Sandbox indisponível. Nenhum pagamento iniciado.");
+            String cpf = somenteDigitos(usuario.getCpf());
+            if (cpf == null || cpf.length() != 11) throw new IllegalArgumentException("Cadastre um CPF válido para pagar pelo PagBank.");
+            if (!"PIX".equals(pedido.getFormaPagamento()) && (dto.getCartaoCriptografado() == null || dto.getCartaoCriptografado().isBlank()))
+                throw new IllegalArgumentException("Preencha os dados do cartão antes de confirmar.");
+            pedido.setChaveIdempotencia(chaveTentativa(carrinho, dto.getRevisaoVersao()));
+            pedido.setAssinaturaRevisao(assinaturaRevisao(dto));
+            try {
+                pedido.setPagamentoComprador(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(
+                        new PagBankSandboxClient.Cliente(usuario.getNome(), usuario.getEmail(), cpf)));
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException("Falha na preparação do pagamento"); }
+            if ("PIX".equals(pedido.getFormaPagamento())) pedido.setPixExpiraEm(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusHours(1).toString());
+            return toDto(pedidos.saveAndFlush(pedido));
         }
         Pedido salvo = pedidos.save(pedido);
         PagamentoGateway.PagamentoPendente pagamento = pagamentos.iniciar(
@@ -113,18 +159,33 @@ public class PedidoService {
         if (!pix && (criptograma == null || criptograma.isBlank())) {
             throw new IllegalArgumentException("Preencha os dados do cartão antes de confirmar.");
         }
-        String chave = java.util.UUID.nameUUIDFromBytes(
-                (carrinho.getId() + ":" + carrinho.getCriadoEm() + ":" + carrinho.getVersao())
-                        .getBytes(StandardCharsets.UTF_8)).toString();
+        String chave = pedido.getChaveIdempotencia();
+        if (pedido.getDataPedido() != null && pedido.getDataPedido().isBefore(java.time.LocalDateTime.now().minusMinutes(15)))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "Tentativa antiga sem resultado confirmado. O atendimento deve consultar a referência do pedido #"
+                            + pedido.getId() + " no sandbox antes de qualquer nova cobrança.");
         var cliente = clientePagBankSandbox();
         com.fasterxml.jackson.databind.JsonNode resposta;
         try {
-            var comprador = new PagBankSandboxClient.Cliente(usuario.getNome(), usuario.getEmail(), cpf);
-            resposta = pix ? cliente.criarPix(chave, pedido.getTotal(), comprador)
+            var comprador = pedido.getPagamentoComprador() == null
+                    ? new PagBankSandboxClient.Cliente(usuario.getNome(), usuario.getEmail(), cpf)
+                    : new com.fasterxml.jackson.databind.ObjectMapper().readValue(pedido.getPagamentoComprador(), PagBankSandboxClient.Cliente.class);
+            resposta = pix ? cliente.criarPix(chave, pedido.getTotal(), comprador, pedido.getPixExpiraEm())
                     : cliente.criarCartao(chave, pedido.getTotal(), comprador, criptograma);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("Não foi possível recuperar a tentativa de pagamento");
         } catch (org.springframework.web.client.RestClientException e) {
+            registrarFalhaProvedor(pedido, e);
+            if (e instanceof org.springframework.web.client.RestClientResponseException respostaErro
+                    && respostaErro.getStatusCode().value() == 400
+                    && java.util.Set.of("40001", "40002", "40003", "40010").contains(codigoProvedor(e))) {
+                if (carrinho != null) carrinho.setAtualizadoEm(java.time.LocalDateTime.now());
+                return alterarStatus(pedido, StatusCompra.CANCELADO,
+                        "Requisição rejeitada pelo sandbox PagBank. Pagamento não aprovado; não é confirmação de estorno.");
+            }
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_GATEWAY, "Resultado do pagamento não confirmado.");
+                    org.springframework.http.HttpStatus.BAD_GATEWAY,
+                    "Pagamento ainda não confirmado. Consulte o pedido #" + pedido.getId() + " antes de tentar novamente.");
         }
         var cobranca = resposta == null ? null : resposta.path("charges").path(0);
         String status = cobranca == null ? "" : cobranca.path("status").asText();
@@ -134,20 +195,22 @@ public class PedidoService {
                     != pedido.getTotal().movePointRight(2).longValueExact()
                 || !"BRL".equals(cobranca.path("amount").path("currency").asText())
                 || !java.util.Set.of("PAID", "DECLINED", "IN_ANALYSIS", "AUTHORIZED", "WAITING").contains(status)) {
+            log.warn("PagBank sandbox pedido={} correlacao={} resposta_incompativel=true", pedido.getId(), chave);
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_GATEWAY, "Resposta de pagamento não confirmada.");
+                    org.springframework.http.HttpStatus.BAD_GATEWAY, "Resposta de pagamento não confirmada. Consulte o pedido #" + pedido.getId());
         }
+        pedido.setIdPedidoProvedor(resposta.path("id").asText());
         pedido.setReferenciaPagamento(cobranca.path("id").asText());
         Pedido salvo = pedidos.save(pedido);
         PedidoResponseDto dto;
         if ("PAID".equals(status)) {
             dto = alterarStatus(salvo, StatusCompra.PAGAMENTO_APROVADO, "Pagamento aprovado no sandbox PagBank");
-            carrinhos.esvaziarAposPedido(carrinho);
+            if (carrinho != null) carrinhos.esvaziarAposPedido(carrinho);
         } else if ("DECLINED".equals(status)) {
             dto = alterarStatus(salvo, StatusCompra.CANCELADO, "Pagamento recusado no sandbox PagBank");
-            carrinho.setAtualizadoEm(java.time.LocalDateTime.now());
+            if (carrinho != null) carrinho.setAtualizadoEm(java.time.LocalDateTime.now());
         } else {
-            carrinhos.esvaziarAposPedido(carrinho);
+            if (carrinho != null) carrinhos.esvaziarAposPedido(carrinho);
             dto = toDto(salvo);
         }
         dto.setStatusPagBank(status);
@@ -156,9 +219,47 @@ public class PedidoService {
         return dto;
     }
 
+    private static String chaveTentativa(Carrinho carrinho, Long versao) {
+        return java.util.UUID.nameUUIDFromBytes((carrinho.getId() + ":" + carrinho.getCriadoEm() + ":" + versao)
+                .getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private static String assinaturaRevisao(PedidoRequestDto dto) {
+        // Não inclui criptograma; nenhum dado de cartão é persistido.
+        String itens = dto.getItens().stream().sorted(java.util.Comparator.comparing(ItemCompraRequestDto::getProdutoId))
+                .map(i -> i.getProdutoId() + ":" + i.getQuantidade()).collect(java.util.stream.Collectors.joining(","));
+        String conteudo = dto.getUsuarioId() + "|" + itens + "|" + dto.getCupomId() + "|" + dto.getFormaPagamento()
+                + "|" + dto.getFormaRecebimento() + "|" + dto.getEnderecoId() + "|"
+                + (dto.getTotalRevisado() == null ? "" : dto.getTotalRevisado().stripTrailingZeros().toPlainString());
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(conteudo.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    private void registrarFalhaProvedor(Pedido pedido, org.springframework.web.client.RestClientException erro) {
+        // Nunca registrar body/header do provedor: podem conter dados pessoais e credenciais.
+        int status = erro instanceof org.springframework.web.client.RestClientResponseException resposta
+                ? resposta.getStatusCode().value() : 0;
+        log.warn("PagBank sandbox pedido={} correlacao={} http={} codigo={}", pedido.getId(),
+                pedido.getChaveIdempotencia(), status, codigoProvedor(erro));
+    }
+
+    private static String codigoProvedor(org.springframework.web.client.RestClientException erro) {
+        if (erro instanceof org.springframework.web.client.RestClientResponseException resposta) {
+            try {
+                var payload = new com.fasterxml.jackson.databind.ObjectMapper().readTree(resposta.getResponseBodyAsString());
+                String recebido = payload == null ? "" : payload.path("error_messages").path(0).path("code").asText("");
+                if (recebido.matches("[a-zA-Z0-9_.-]{1,80}")) return recebido;
+            } catch (java.io.IOException ignored) { /* somente código seguro */ }
+        }
+        return "INCONCLUSIVO";
+    }
+
     @Transactional
     public PedidoResponseDto conciliarSandbox(Long id, String email) {
         Usuario usuario = usuarioAutenticado(email);
+        usuarios.findParaAtualizacao(usuario.getId());
         Pedido pedido = buscarParaAtualizacao(id);
         if (!pedido.getUsuario().getId().equals(usuario.getId())) {
             throw new AccessDeniedException("Acesso negado ao pedido");
@@ -166,7 +267,15 @@ public class PedidoService {
         if (!pagBankSandbox || !integradoPagBank(pedido)) {
             throw new IllegalArgumentException("Pedido sem cobrança de sandbox PagBank.");
         }
-        if (pedido.getStatusPagamento() != StatusPagamento.PENDENTE) return toDto(pedido);
+        if (pedido.getStatusPagamento() != StatusPagamento.PENDENTE && pedido.getStatusPagamento() != StatusPagamento.APROVADO)
+            return toDto(pedido);
+        if (pedido.getReferenciaPagamento() == null) {
+            if (!"PIX".equals(pedido.getFormaPagamento())) throw new IllegalArgumentException(
+                    "Resultado do cartão inconclusivo. Retome a confirmação com a mesma sacola ou consulte o atendimento.");
+            var carrinho = carrinhos.reconciliarParaPedido(usuario.getId(), email).carrinho();
+            return cobrarSandbox(pedido, pedido.getChaveIdempotencia().equals(chaveTentativa(carrinho, carrinho.getVersao()))
+                    ? carrinho : null, usuario, null);
+        }
         com.fasterxml.jackson.databind.JsonNode cobranca;
         try {
             cobranca = clientePagBankSandbox().consultarCobranca(pedido.getReferenciaPagamento());
@@ -181,6 +290,26 @@ public class PedidoService {
                     org.springframework.http.HttpStatus.BAD_GATEWAY, "Resposta de pagamento não confirmada.");
         }
         String status = cobranca.path("status").asText();
+        if (pedido.getStatusPagamento() == StatusPagamento.APROVADO) {
+            long valor = pedido.getTotal().movePointRight(2).longValueExact();
+            if ("CANCELED".equals(status) && cobranca.path("amount").path("summary").path("refunded").asLong(-1) == valor) {
+                // Confirmação integral do provedor; solicitação de SAC ou simples CANCELED não comprovam estorno.
+                boolean mercadoriaSaiu = pedido.getStatus() == StatusCompra.ENVIADO || pedido.getStatus() == StatusCompra.ENTREGUE;
+                if (mercadoriaSaiu) {
+                    // Estorno financeiro não comprova devolução física nem autoriza repor mercadoria entregue.
+                    cashback.estornarPedido(pedido);
+                    pedido.setStatusPagamento(StatusPagamento.ESTORNADO);
+                } else {
+                    cancelar(pedido);
+                    pedido.setStatus(StatusCompra.CANCELADO);
+                }
+                adicionarHistorico(pedido, pedido.getStatus(), "Estorno integral confirmado no sandbox PagBank"
+                        + (mercadoriaSaiu ? "; devolução física e estoque dependem de conferência operacional" : ""));
+                pedidos.save(pedido);
+                publicarNotificacao(pedido);
+            }
+            return toDto(pedido);
+        }
         PedidoResponseDto dto = switch (status) {
             case "PAID" -> alterarStatus(pedido, StatusCompra.PAGAMENTO_APROVADO, "Pagamento conciliado no sandbox PagBank");
             case "DECLINED", "CANCELED" -> alterarStatus(pedido, StatusCompra.CANCELADO, "Pagamento encerrado no sandbox PagBank");
@@ -194,10 +323,13 @@ public class PedidoService {
 
     private static void preencherPix(PedidoResponseDto dto, com.fasterxml.jackson.databind.JsonNode cobranca) {
         if (!"PIX".equals(dto.getFormaPagamento()) || !"PENDENTE".equals(dto.getStatusPagamento())) return;
+        String expiracao = cobranca.path("payment_method").path("pix").path("expiration_date").asText("");
+        if (!expiracao.isBlank() && expiracao.length() <= 40) dto.setPixExpiraEm(expiracao);
         var qr = cobranca.path("qr_code");
         String text = qr.path("text").asText("");
         if (!text.isBlank() && text.length() <= 4096) dto.setPixCopiaECola(text);
-        for (var link : qr.path("links")) {
+        var links = cobranca.has("links") ? cobranca.path("links") : qr.path("links");
+        for (var link : links) {
             String href = link.path("href").asText("");
             if ("image/png".equals(link.path("media").asText())
                     && href.matches("https://sandbox\\.api\\.pagseguro\\.com/qrcode/QRCO_[a-fA-F0-9-]{36}/png")) {
@@ -208,6 +340,7 @@ public class PedidoService {
     }
 
     private void persistirPix(Pedido pedido, PedidoResponseDto dto) {
+        if (dto.getPixExpiraEm() != null) pedido.setPixExpiraEm(dto.getPixExpiraEm());
         if (dto.getPixCopiaECola() != null) pedido.setPixCopiaECola(dto.getPixCopiaECola());
         if (dto.getPixQrCodeUrl() != null) pedido.setPixQrCodeUrl(dto.getPixQrCodeUrl());
         pedidos.save(pedido);
@@ -231,7 +364,7 @@ public class PedidoService {
     private PagBankSandboxClient clientePagBankSandbox() {
         if (pagBankToken == null || pagBankToken.isBlank()) {
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Sandbox de cartão indisponível.");
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "PagBank sandbox indisponível.");
         }
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
@@ -300,7 +433,8 @@ public class PedidoService {
     }
 
     private boolean integradoPagBank(Pedido pedido) {
-        return pedido.getReferenciaPagamento() != null && pedido.getReferenciaPagamento().startsWith("CHAR_");
+        return pedido.getChaveIdempotencia() != null || (pedido.getReferenciaPagamento() != null
+                && pedido.getReferenciaPagamento().startsWith("CHAR_"));
     }
 
     private PedidoResponseDto alterarStatus(Pedido pedido, StatusCompra novoStatus, String observacao) {
@@ -597,6 +731,7 @@ public class PedidoService {
                 && pedido.getStatusPagamento() == StatusPagamento.PENDENTE) {
             dto.setPixCopiaECola(pedido.getPixCopiaECola());
             dto.setPixQrCodeUrl(pedido.getPixQrCodeUrl());
+            dto.setPixExpiraEm(pedido.getPixExpiraEm());
         }
         dto.setReferenciaPagamentoMascarada(mascararReferencia(pedido.getReferenciaPagamento()));
         dto.setHistoricoStatus(pedido.getHistoricoStatus().stream().map(historico ->

@@ -29,7 +29,7 @@ class PedidoPagamentoEstoqueTest {
 
     @BeforeEach void setup() {
         service = new PedidoService(pedidos, usuarios, produtos, cupons, enderecos, fretes,
-                pagamentos, cashback, new CupomRegrasService(pedidos), eventos, carrinhos);
+                pagamentos, cashback, new CupomRegrasService(pedidos), eventos, carrinhos, new PagamentoTentativaService());
     }
 
     @Test void pagamentoRecusadoNaoBaixaEstoque() {
@@ -111,7 +111,7 @@ class PedidoPagamentoEstoqueTest {
                 (cliente, contexto) -> when(cliente.consultarCobranca("CHAR_teste")).thenReturn(resposta))) {
             assertEquals("APROVADO", service.conciliarSandbox(1L, "cliente@teste.com").getStatusPagamento());
             assertEquals("APROVADO", service.conciliarSandbox(1L, "cliente@teste.com").getStatusPagamento());
-            assertEquals(1, clientes.constructed().size());
+            assertEquals(2, clientes.constructed().size()); // aprovado também consulta eventual estorno
         }
         verify(produtos, times(1)).debitarEstoque(10L, 2);
         verify(cashback, times(1)).creditarPedido(pedido);
@@ -144,6 +144,22 @@ class PedidoPagamentoEstoqueTest {
         verifyNoInteractions(produtos, cashback);
         pedido.setStatusPagamento(StatusPagamento.APROVADO);
         assertNull(service.toDto(pedido).getPixCopiaECola());
+    }
+
+    @Test void posVendaPercorreRetiradaEEntregaSemRepetirBaixa() {
+        Pedido pedido = pedidoPendente();
+        when(pedidos.bloquearParaAtualizacao(1L)).thenReturn(Optional.of(pedido));
+        when(pedidos.buscarComCupomEColaborador(1L)).thenReturn(Optional.of(pedido));
+        when(pedidos.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(produtos.debitarEstoque(10L, 2)).thenReturn(1);
+        service.confirmarPagamento(1L, true, null);
+        service.alterarStatus(1L, StatusCompra.EM_SEPARACAO, "Fixture em separação");
+        service.alterarStatus(1L, StatusCompra.DISPONIVEL_RETIRADA, "Fixture disponível");
+        service.alterarStatus(1L, StatusCompra.ENTREGUE, "Fixture entregue");
+        assertEquals(StatusCompra.ENTREGUE, pedido.getStatus());
+        assertEquals(StatusPagamento.APROVADO, pedido.getStatusPagamento());
+        verify(produtos, times(1)).debitarEstoque(10L, 2);
+        assertThrows(IllegalArgumentException.class, () -> service.alterarStatus(1L, StatusCompra.CANCELADO, "Não permitido"));
     }
 
     @Test void modoPagamentoNaoExibeCredenciaisNemConfundeLocalComSandbox() {

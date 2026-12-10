@@ -91,6 +91,21 @@ public class Pedido {
     @Column(name = "PIX_QR_CODE_URL", length = 1024)
     private String pixQrCodeUrl;
 
+    @Column(name = "CHAVE_IDEMPOTENCIA", length = 36, unique = true)
+    private String chaveIdempotencia;
+
+    @Column(name = "ID_PEDIDO_PROVEDOR", length = 100)
+    private String idPedidoProvedor;
+
+    @Column(name = "PIX_EXPIRA_EM", length = 40)
+    private String pixExpiraEm;
+
+    @Column(name = "PAGAMENTO_COMPRADOR", length = 1500)
+    private String pagamentoComprador;
+
+    @Column(name = "ASSINATURA_REVISAO", length = 64)
+    private String assinaturaRevisao;
+
     // Compatibilidade com bancos criados antes da remoção do programa de fidelidade.
     // O campo não participa das regras atuais de venda e permanece sempre zerado.
     @Column(name = "PONTOS_GERADOS", nullable = false)

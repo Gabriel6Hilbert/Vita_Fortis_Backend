@@ -17,6 +17,17 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    ResponseEntity<Map<String, Object>> credenciaisInvalidas(org.springframework.security.core.AuthenticationException ex) {
+        return resposta(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.", null);
+    }
+
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            org.springframework.dao.PessimisticLockingFailureException.class})
+    ResponseEntity<Map<String, Object>> concorrencia(RuntimeException ex) {
+        return resposta(HttpStatus.CONFLICT, "A sacola ou o produto foi atualizado em outra operação. Atualize os dados e tente novamente.", null);
+    }
+
     @ExceptionHandler(EmailIndisponivelException.class)
     ResponseEntity<Map<String, Object>> emailIndisponivel(EmailIndisponivelException ex) {
         return resposta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), null);

@@ -139,6 +139,7 @@ export interface Order {
   pagBankSandbox?: boolean;
   pixCopiaECola?: string;
   pixQrCodeUrl?: string;
+  pixExpiraEm?: string;
   id: number;
   usuarioId: number;
   dataPedido: string;

@@ -5806,3 +5806,13 @@ label.button:focus-within { outline: 3px solid var(--brand-yellow); outline-offs
   .home-gold-stage::before { left: -100px; }
   .home-gold-stage::after { right: -100px; }
 }
+
+/* Componentes da conta mantêm contraste mesmo ao inserir mensagens. */
+.account-page .chart-card { color: #0b0b0a; background: #fff; border-color: var(--border); }
+.account-page .chart-card:nth-child(n) :is(h2, label, p, .recent-order, td, th) { color: #0b0b0a; }
+.account-page .chart-card:nth-child(n) :is(input, select, textarea) { color: #0b0b0a; background: #fff; }
+.product-card .availability { color: #f3f1e9; }
+.cart-item .quantity button { min-width: 44px; min-height: 44px; }
+
+.account-page .chart-card.account-surface-dark { color: #f3f1e9; background: var(--brand-charcoal); border-color: var(--brand-black); }
+.account-page .chart-card.account-surface-dark:nth-child(n) :is(h2, label, p, .recent-order, td, th) { color: #f3f1e9; }

@@ -63,7 +63,9 @@ public class EnderecoService {
 
     @Transactional(readOnly = true)
     public Endereco buscarParaCheckout(Long usuarioId, Long enderecoId) {
-        return buscar(usuarioId, enderecoId);
+        Endereco endereco = buscar(usuarioId, enderecoId);
+        ValidacaoContato.endereco(endereco.getCep(), endereco.getUf(), endereco.getNumero());
+        return endereco;
     }
 
     private Usuario validarProprietario(Long usuarioId, String emailAutenticado) {
@@ -92,6 +94,7 @@ public class EnderecoService {
     }
 
     private void aplicar(Endereco endereco, EnderecoRequestDto dto) {
+        ValidacaoContato.endereco(dto.cep(), dto.uf(), dto.numero());
         endereco.setApelido(normalizarOpcional(dto.apelido()));
         endereco.setCep(dto.cep().replaceAll("\\D", ""));
         endereco.setLogradouro(dto.logradouro().trim());

@@ -36,6 +36,7 @@ class PagBankSandboxClientTest {
                 .andExpect(header("x-idempotency-key", "pix-1"))
                 .andExpect(jsonPath("$.charges[0].amount.value").value(14990))
                 .andExpect(jsonPath("$.charges[0].payment_method.type").value("PIX"))
+                .andExpect(jsonPath("$.charges[0].payment_method.pix.expiration_date").value("2026-12-10T23:00:00Z"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://sandbox.api.pagseguro.com/orders"))
                 .andExpect(header("x-idempotency-key", "cartao-2"))
@@ -45,7 +46,7 @@ class PagBankSandboxClientTest {
                 .andExpect(jsonPath("$.charges[0].payment_method.card.encrypted").value("criptograma-ficticio"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
-        client.criarPix("pix-1", new BigDecimal("149.90"), buyer);
+        client.criarPix("pix-1", new BigDecimal("149.90"), buyer, "2026-12-10T23:00:00Z");
         client.criarCartao("cartao-2", new BigDecimal("149.90"), buyer, "criptograma-ficticio");
         server.verify();
     }

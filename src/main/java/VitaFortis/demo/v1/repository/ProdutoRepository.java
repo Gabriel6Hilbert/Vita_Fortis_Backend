@@ -62,6 +62,10 @@ public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpeci
     Optional<Produto> findByIdAndAtivoTrue(Long id);
 
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Produto p where p.id = :id")
+    Optional<Produto> findParaAtualizacao(Long id);
+
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Produto p where p.id = :id and p.ativo = true")
     Optional<Produto> findAtivoParaAtualizacao(Long id);
 

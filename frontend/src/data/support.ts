@@ -60,7 +60,8 @@ export function orderFields(order: SupportOrder) {
 // Texto livre só entra no link depois da revisão. Bloqueie também formatos
 // comuns de credenciais, documentos, cartões e dados bancários colados.
 export function hasSensitiveText(value: string) {
-  return /(?:\d[ .\-/]*){8,}|\b\d{3,4}\b|\b(?:cvv|cvc|csc|senha|password|token|bearer|chave\s+pix|pix\s+copia|ag[eê]ncia|conta\s+(?:corrente|banc[aá]ria))\s*[:=]?\s+\S+|(?:cvv|cvc|senha|token)\s*[:=]\S|[\w.-]+@[\w.-]+\.\w+|[a-z\d_/-]{24,}|https?:\/\//i.test(value)
+  const text = value.replace(/\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b|\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g, '[data]')
+  return /(?:\d[ .\-/]*){8,}|\b(?:cvv|cvc|csc|senha|password|token|bearer|chave\s+pix|pix\s+copia|ag[eê]ncia|conta\s+(?:corrente|banc[aá]ria))\s*[:=]?\s+\S+|(?:cvv|cvc|senha|token)\s*[:=]\S|[\w.-]+@[\w.-]+\.\w+|[a-z\d_/-]{24,}|https?:\/\//i.test(text)
 }
 
 export function supportMessage(reason: string, description: string, greeting: string, order?: SupportOrder) {

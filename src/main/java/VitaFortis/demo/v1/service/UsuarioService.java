@@ -49,6 +49,7 @@ public class UsuarioService {
         if (usuarioRepository.existsByCpf(cpf)) throw new IllegalArgumentException("CPF já cadastrado.");
 
         Usuario usuario = usuarioMapper.toEntity(usuarioRequestDto);
+        usuario.setTelefone(ValidacaoContato.telefone(usuarioRequestDto.getTelefone()));
         usuario.setCpf(cpf);
         usuario.setEmail(emailNormalizado);
         usuario.setSenha(passwordEncoder.encode(usuario.getSenha()));
@@ -79,6 +80,7 @@ public class UsuarioService {
             throw new IllegalArgumentException("CPF já cadastrado.");
         }
         usuarioMapper.updateFromDto(usuarioRequestDto, usuario);
+        usuario.setTelefone(ValidacaoContato.telefone(usuarioRequestDto.getTelefone()));
         if (cpf != null) usuario.setCpf(cpf);
         if (usuarioRequestDto.getSenha() != null && !usuarioRequestDto.getSenha().isBlank()) {
             PoliticaSenha.validar(usuarioRequestDto.getSenha());
@@ -133,7 +135,7 @@ public class UsuarioService {
     public UsuarioResponseDto atualizarPerfil(String email, PerfilAtualizacaoDto dto) {
         Usuario usuario = buscarPorEmailEntidade(email);
         usuario.setNome(dto.nome().trim());
-        usuario.setTelefone(dto.telefone() == null || dto.telefone().isBlank() ? null : dto.telefone().trim());
+        usuario.setTelefone(ValidacaoContato.telefone(dto.telefone()));
         usuario.setAceitaComunicacoes(dto.aceitaComunicacoes());
         return usuarioMapper.toResponseDto(usuarioRepository.save(usuario));
     }

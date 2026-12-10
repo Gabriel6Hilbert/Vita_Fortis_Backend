@@ -23,6 +23,8 @@ import java.util.List;
 
 @Service
 public class CarrinhoService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
     private final CupomRegrasService regrasCupom;
 
     private final CarrinhoRepository carrinhoRepository;
@@ -52,7 +54,10 @@ public class CarrinhoService {
     //OBTER CARRINHO PELO ID DO USUARIO
     @Transactional
     protected Carrinho getOrCreateAtivoEntity(Long usuarioId) {
-        return carrinhoRepository.findByUsuarioIdAndAtivoTrue(usuarioId)
+        // O usuário existe antes da sacola: o lock também serializa a primeira criação.
+        usuarioRepository.findParaAtualizacao(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
+        return carrinhoRepository.findAtivoParaAtualizacao(usuarioId)
                 .orElseGet(() -> {
                     Carrinho novo = new Carrinho();
                     novo.setUsuario(usuarioRepository.getReferenceById(usuarioId));
@@ -143,6 +148,20 @@ public class CarrinhoService {
     }
 
     //OBTER CARRINHO
+    /** Alvo persistido pelo visitante: repetir a mesma transferência não soma novamente. */
+    @Transactional
+    public CarrinhoResponseDto transferirItem(Long usuarioId, CarrinhoItemRequestDto dto, String emailAutenticado) {
+        validarProprietario(usuarioId, emailAutenticado);
+        Carrinho carrinho = getOrCreateAtivoEntity(usuarioId);
+        int atual = carrinhoItemRepository.findByCarrinhoIdAndProdutoId(carrinho.getId(), dto.getProdutoId())
+                .map(CarrinhoItem::getQuantidade).orElse(0);
+        if (dto.getQuantidade() <= atual) return resposta(carrinho);
+        CarrinhoItemRequestDto incremento = new CarrinhoItemRequestDto();
+        incremento.setProdutoId(dto.getProdutoId());
+        incremento.setQuantidade(dto.getQuantidade() - atual);
+        return adcionarItem(usuarioId, incremento, emailAutenticado);
+    }
+
     @Transactional
     public CarrinhoResponseDto obterCarrinho (Long usuarioId, String emailAutenticado) {
         validarProprietario(usuarioId, emailAutenticado);
@@ -154,7 +173,7 @@ public class CarrinhoService {
     //CASO O CARRINHO EXISTA ELE PEGA O QUE JA TEM COM OS PRODUTOS
     @Transactional
     public CarrinhoResponseDto obterCarrinhoSeExistir(Long usuarioId) {
-        return carrinhoRepository.findByUsuarioIdAndAtivoTrue(usuarioId)
+        return carrinhoRepository.findAtivoParaAtualizacao(usuarioId)
                 .map(this::resposta)
                 .orElse(null);
     }
@@ -166,6 +185,7 @@ public class CarrinhoService {
         Carrinho carrinho = getOrCreateAtivoEntity(usuarioId);
 
         carrinho.getItens().clear();
+        carrinho.setCupomCodigo(null);
 
         carrinho.setSubtotal(BigDecimal.ZERO);
         carrinho.setDescontos(BigDecimal.ZERO);
@@ -240,6 +260,7 @@ public class CarrinhoService {
     @Transactional
     public CarrinhoResponseDto aplicarCupom (Long usuarioId, String codigo, String emailAutenticado) {
         validarProprietario(usuarioId, emailAutenticado);
+        if (codigo == null || codigo.isBlank()) throw new IllegalArgumentException("Informe um código de cupom.");
         Carrinho carrinho = getOrCreateAtivoEntity(usuarioId);
 
         BigDecimal subtotal = calcularSubtotal(carrinho);
@@ -271,6 +292,7 @@ public class CarrinhoService {
 
     public ResultadoReconciliacao reconciliarParaPedido(Long usuarioId, String emailAutenticado) {
         validarProprietario(usuarioId, emailAutenticado);
+        usuarioRepository.findParaAtualizacao(usuarioId);
         Carrinho carrinho = carrinhoRepository.findAtivoParaAtualizacao(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("A sacola está vazia."));
         List<AlteracaoPrecoDto> alteracoes = reconciliarPrecos(carrinho);
@@ -311,9 +333,13 @@ public class CarrinhoService {
 
     private List<AlteracaoPrecoDto> reconciliarPrecos(Carrinho carrinho) {
         List<AlteracaoPrecoDto> alteracoes = new ArrayList<>();
-        for (CarrinhoItem item : carrinho.getItens()) {
-            Produto produto = produtoRepository.findAtivoParaAtualizacao(item.getProduto().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Produto indisponível: " + item.getProduto().getNome()));
+        for (CarrinhoItem item : carrinho.getItens().stream()
+                .sorted(java.util.Comparator.comparing(i -> i.getProduto().getId())).toList()) {
+            Produto produto = item.getProduto();
+            // A leitura do item pode ter carregado uma versão anterior à avaliação/estoque.
+            // Refresh sob lock evita promover essa versão antiga para um lock e gerar conflito.
+            entityManager.refresh(produto, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if (!produto.isAtivo()) throw new IllegalArgumentException("Produto indisponível: " + produto.getNome());
             BigDecimal anterior = item.getPrecoUnitario().setScale(2, RoundingMode.HALF_UP);
             BigDecimal atual = produto.getPrecoFinal().setScale(2, RoundingMode.HALF_UP);
             if (anterior.compareTo(atual) != 0) {

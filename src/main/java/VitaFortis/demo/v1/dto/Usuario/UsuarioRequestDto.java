@@ -25,6 +25,7 @@ public class UsuarioRequestDto {
     private String cpf;
 
     @Size(max = 20)
+    @Pattern(regexp = VitaFortis.demo.v1.service.ValidacaoContato.TELEFONE, message = "Informe um telefone válido com DDD ou deixe em branco")
     private String telefone;
 
 }

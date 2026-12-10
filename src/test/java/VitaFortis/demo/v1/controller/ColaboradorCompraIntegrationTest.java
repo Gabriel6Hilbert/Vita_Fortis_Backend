@@ -84,7 +84,7 @@ class ColaboradorCompraIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", a.getEmail(), "senha", "Teste@123"))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     private void alterar(Login admin, Long id, String acao, boolean valor) throws Exception {

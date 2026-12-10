@@ -118,6 +118,7 @@ export const request = async <T>(path: string, init: RequestInit = {}, authentic
   if (!response) throw new ApiError(networkFailure, 0)
   const contentType = response.headers.get('content-type') || ''
   if (response.status >= 500) throw new ApiError(unavailable, response.status)
+  if (path === '/auth/login' && [401, 403].includes(response.status)) throw new ApiError('E-mail ou senha inválidos.', response.status)
   if (response.status === 403) {
     csrfTokenPromise = null
     if (authenticated) {
@@ -169,7 +170,7 @@ export const api = {
   disableCatalogRegistration: (id: number) => request<void>('/admin/catalogo/cadastros/' + id, { method: 'DELETE' }, true),
   store: () => publicRequest<StoreInfo>('/loja'),
   products: (filters: Record<string, string | number | boolean | undefined>) => publicRequest<Page<Product>>(`/produtos${query(filters)}`),
-  product: (id: string | number) => publicRequest<Product>(`/produtos/${id}`),
+  product: (id: string | number, fresh = false) => fresh ? request<Product>(`/produtos/${id}`) : publicRequest<Product>(`/produtos/${id}`),
   reviews: (id: string | number) => request<Review[]>(`/produtos/${id}/avaliacoes`),
   createReview: (id: string | number, body: { usuarioId:number; nota: number; comentario?: string }) => request<Review>(`/produtos/${id}/avaliacoes`, { method: 'POST', body: JSON.stringify(body) }, true),
   categories: () => publicRequest<CategorySummary[]>('/produtos/categorias'),
@@ -185,6 +186,7 @@ export const api = {
   },
   cart: (userId: number) => request<Cart>(`/carrinhos/${userId}`, {}, true),
   addCart: (userId: number, produtoId: number, quantidade = 1) => request<Cart>(`/carrinhos/${userId}/itens`, { method: 'POST', body: JSON.stringify({ produtoId, quantidade }) }, true),
+  transferCart: (userId: number, produtoId: number, quantidade: number) => request<Cart>(`/carrinhos/${userId}/transferencia`, { method: 'PUT', body: JSON.stringify({ produtoId, quantidade }) }, true),
   updateCart: (userId: number, itemId: number, quantidade: number) => request<Cart>(`/carrinhos/${userId}/itens`, { method: 'PUT', body: JSON.stringify({ itemId, quantidade }) }, true),
   removeCart: (userId: number, itemId: number, quantidade = 99999) => request<Cart>(`/carrinhos/${userId}/itens/${itemId}?quantidade=${quantidade}`, { method: 'DELETE' }, true),
   clearCart: (userId: number) => request<Cart>(`/carrinhos/${userId}/itens`, { method: 'DELETE' }, true),
