@@ -82,7 +82,7 @@ try {
   assert.equal(created,1)
   mode='INDISPONIVEL'
   await page.reload();await page.getByRole('button',{name:/Revisar pedido/}).click()
-  await page.getByText(/O serviço de pagamento está indisponível/).waitFor()
+  await page.locator('p.summary-message').filter({hasText:'O serviço de pagamento está indisponível'}).waitFor()
   assert.equal(created,1)
   console.log(`PASSOU checkout sandbox/local/indisponível, Pix após reload e SAC contextual ${width}px (simulados, sem envio)`)
   await page.close()

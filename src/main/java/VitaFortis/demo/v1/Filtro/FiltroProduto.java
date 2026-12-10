@@ -25,7 +25,7 @@ public final class FiltroProduto {
                 booleano("linhaClinica", f.getLinhaClinica()), booleano("lancamento", f.getLancamento()),
                 textoIgual("subcategoria", f.getSubcategoria()), oferta(f.getOferta()),
                 booleano("kit", f.getKit()), booleano("destaque", f.getDestaque()),
-                emEstoque(f.getEmEstoque()), descontoMin(f.getDescontoMin())
+                emEstoque(f.getEmEstoque()), descontoMin(f.getDescontoMin()), ordenarPrecoFinal(f)
                 );
     }
 
@@ -34,8 +34,8 @@ public final class FiltroProduto {
         switch (ord) {
             case NOME_ASC:   return Sort.by(Sort.Order.asc("nome").ignoreCase());
             case NOME_DESC:  return Sort.by(Sort.Order.desc("nome").ignoreCase());
-            case PRECO_ASC:  return Sort.by(Sort.Order.asc("preco"));
-            case PRECO_DESC: return Sort.by(Sort.Order.desc("preco"));
+            // A expressão de preço final é aplicada na Specification antes da paginação.
+            case PRECO_ASC, PRECO_DESC: return Sort.unsorted();
             default:         return Sort.by(Sort.Order.asc("nome").ignoreCase());
         }
     }
@@ -50,6 +50,32 @@ public final class FiltroProduto {
     public static Sort buildSort(ProdutoFiltroDto f) {
         if (Boolean.TRUE.equals(f.getMaisVendidos())) return Sort.by(Sort.Order.desc("totalVendido"), Sort.Order.asc("nome"));
         return buildSort(f.getOrdenacao());
+    }
+
+    private static Specification<Produto> ordenarPrecoFinal(ProdutoFiltroDto filtro) {
+        return (root, query, cb) -> {
+            ProdutoOrdenacao ordem = filtro.getOrdenacao();
+            if (Boolean.TRUE.equals(filtro.getMaisVendidos())
+                    || (ordem != ProdutoOrdenacao.PRECO_ASC && ordem != ProdutoOrdenacao.PRECO_DESC)
+                    || query.getResultType() == Long.class || query.getResultType() == long.class) {
+                return cb.conjunction();
+            }
+            // Mesma precedência e arredondamento monetário de Produto.getPrecoFinal().
+            var preco = root.<BigDecimal>get("preco");
+            var percentual = cb.function("round", BigDecimal.class,
+                    cb.quot(cb.prod(preco, root.<BigDecimal>get("descontoPercentual")), new BigDecimal("100")),
+                    cb.literal(2));
+            var fixo = cb.function("least", BigDecimal.class, preco,
+                    cb.function("greatest", BigDecimal.class, cb.literal(BigDecimal.ZERO), root.get("descontoValor")));
+            var desconto = cb.<BigDecimal>selectCase()
+                    .when(cb.isNotNull(root.get("descontoPercentual")), percentual)
+                    .when(cb.isNotNull(root.get("descontoValor")), fixo).otherwise(BigDecimal.ZERO);
+            var finalCalculado = cb.function("greatest", BigDecimal.class, cb.literal(BigDecimal.ZERO), cb.diff(preco, desconto));
+            var precoFinal = cb.<BigDecimal>selectCase().when(cb.isNull(preco), cb.nullLiteral(BigDecimal.class))
+                    .otherwise(finalCalculado);
+            query.orderBy(ordem == ProdutoOrdenacao.PRECO_ASC ? cb.asc(precoFinal) : cb.desc(precoFinal), cb.asc(root.get("id")));
+            return cb.conjunction();
+        };
     }
 
     private static Specification<Produto> buscaContem(String termo) {

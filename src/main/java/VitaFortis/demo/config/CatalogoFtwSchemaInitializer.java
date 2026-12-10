@@ -25,6 +25,11 @@ public class CatalogoFtwSchemaInitializer implements CommandLineRunner {
         try (var connection = dataSource.getConnection()) {
             String banco = connection.getMetaData().getDatabaseProductName();
             if (banco != null && banco.toLowerCase().contains("mysql")) {
+                try (var coluna = connection.getMetaData().getColumns(connection.getCatalog(), null, "produto", "preco")) {
+                    if (coluna.next() && coluna.getInt("NULLABLE") == java.sql.DatabaseMetaData.columnNullable
+                            && (coluna.getInt("DATA_TYPE") == java.sql.Types.DECIMAL || coluna.getInt("DATA_TYPE") == java.sql.Types.NUMERIC)
+                            && coluna.getInt("COLUMN_SIZE") == 12 && coluna.getInt("DECIMAL_DIGITS") == 2) return;
+                }
                 // O MySQL no Linux diferencia maiusculas de minusculas nos nomes
                 // das tabelas. O Hibernate cria estes identificadores em lowercase.
                 jdbc.execute("ALTER TABLE produto MODIFY COLUMN preco DECIMAL(12,2) NULL");

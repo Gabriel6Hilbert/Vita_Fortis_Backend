@@ -2,13 +2,28 @@ import { ArrowRight, BadgePercent, CheckCircle2, Dumbbell, Heart, HelpCircle, La
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import { ProductCard } from '../components/ProductCard'
+import { useAuth } from '../app/AuthContext'
 import { Empty, ErrorState, Loading } from '../components/States'
 import { api } from '../services/api'
 import type { SupportSettings } from '../services/support'
 import type { BrandSummary, GoalSummary, Product, StoreInfo } from '../types/api'
 import { favoriteIds } from '../utils/commerce'
 
-export function FavoritesPage() { const [products,setProducts] = useState<Product[]>([]); const [loading,setLoading] = useState(true); const [error,setError] = useState(''); const load = () => { setLoading(true); const session=JSON.parse(sessionStorage.getItem('vita-fortis-session')||'null'); const source=session?.user?.id?api.favorites(session.user.id):Promise.all(favoriteIds().map((id) => api.product(id))); source.then(setProducts).catch((e:Error) => setError(e.message)).finally(() => setLoading(false)) }; useEffect(load,[]); return <div className="page container"><header className="page-header"><Heart/><span className="eyebrow">Sua seleção</span><h1>Favoritos</h1><p>Produtos salvos na sua conta para você rever quando quiser.</p></header>{loading ? <Loading/> : error ? <ErrorState message={error} retry={load}/> : !products.length ? <Empty title="Nenhum favorito ainda" text="Use o coração nos produtos para montar sua seleção."/> : <div className="product-grid">{products.map((p) => <ProductCard key={p.id} product={p}/>)}</div>}</div> }
+export function FavoritesPage() {
+  const {user}=useAuth()
+  const [products,setProducts]=useState<Product[]>([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
+  const [attempt,setAttempt]=useState(0)
+  useEffect(()=>{
+    let current=true
+    setLoading(true);setError('');setProducts([])
+    const source=user?.id?api.favorites(user.id):Promise.all(favoriteIds().map(id=>api.product(id)))
+    void source.then(items=>{if(current)setProducts(items)}).catch((cause:unknown)=>{if(current)setError(cause instanceof Error?cause.message:'Não foi possível carregar seus favoritos.')}).finally(()=>{if(current)setLoading(false)})
+    return()=>{current=false}
+  },[user?.id,attempt])
+  return <div className="page container"><header className="page-header"><Heart/><span className="eyebrow">Sua seleção</span><h1>Favoritos</h1><p>Produtos salvos {user?'na sua conta':'neste navegador'} para você rever quando quiser.</p></header>{loading?<Loading/>:error?<ErrorState message={error} retry={()=>setAttempt(value=>value+1)}/>:!products.length?<Empty title="Nenhum favorito ainda" text="Use o coração nos produtos para montar sua seleção."/>:<div className="product-grid">{products.map(product=><ProductCard key={product.id} product={product} favoriteSelected onFavoriteChange={selected=>{if(!selected)setProducts(items=>items.filter(item=>item.id!==product.id))}}/>)}</div>}</div>
+}
 
 const content: Record<string,{title:string;eyebrow:string;body:string[]}> = {
   '/sobre': { title:'Sobre a Vita Fortis', eyebrow:'Nossa essência', body:['A Vita Fortis aproxima produtos, informação e atendimento humano para tornar escolhas de bem-estar mais simples.','Nossa proposta é acompanhar diferentes objetivos com clareza, procedência e uma experiência responsável.'] },

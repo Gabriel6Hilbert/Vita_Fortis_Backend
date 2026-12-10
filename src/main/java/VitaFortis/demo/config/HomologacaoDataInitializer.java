@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 
 @Component
 @Profile("homologacao")
+@org.springframework.core.annotation.Order(30)
 public class HomologacaoDataInitializer implements CommandLineRunner {
     private final UsuarioRepository usuarios;
     private final ProdutoRepository produtos;
@@ -31,10 +32,8 @@ public class HomologacaoDataInitializer implements CommandLineRunner {
 
     @Override @Transactional
     public void run(String... args) {
-        Usuario admin = usuario("admin@vitafortis.test", "Administrador Homologacao", "52998224725", TipoUsuario.ADMIN);
+        usuario("admin@vitafortis.test", "Administrador Homologacao", "52998224725", TipoUsuario.ADMIN);
         Usuario colaborador = usuario("colaborador@vitafortis.test", "Colaborador Homologacao", "16899535009", TipoUsuario.COLABORADOR);
-        colaborador.setPermissaoRelatorios(true);
-        usuarios.save(colaborador);
         usuario("cliente@vitafortis.test", "Cliente Homologacao", "11144477735", TipoUsuario.CLIENTE);
         usuario("cliente2@vitafortis.test", "Segundo Cliente", "39053344705", TipoUsuario.CLIENTE);
 
@@ -47,17 +46,17 @@ public class HomologacaoDataInitializer implements CommandLineRunner {
                 "/assets/imagens/proteina_exemplo.png", true, false, true, 18, 84);
         vitrine("HML-OFERTA-CREATINA", "Creatina Forca 300g", 119.90, 18, "AMINOACIDOS",
                 "/assets/imagens/creatina", true, false, true, 15, 61);
-        vitrine("HML-KIT-MASSA", "Kit Evolucao Muscular", 329.90, 12, "KITS",
+        Produto kitMassa = vitrine("HML-KIT-MASSA", "Kit Evolucao Muscular", 329.90, 12, "KITS",
                 "/assets/imagens/imagem whey catalogo.jpg", false, true, true, 12, 42);
-        vitrine("HML-KIT-ROTINA", "Kit Rotina Ativa", 249.90, 10, "KITS",
+        Produto kitRotina = vitrine("HML-KIT-ROTINA", "Kit Rotina Ativa", 249.90, 10, "KITS",
                 "/assets/imagens/proteina_telafiltraveis.jpg", true, true, false, 10, 27);
         vitrine("HML-OFERTA-VITAMINAS", "Complexo Vita Daily", 79.90, 22, "VITAMINAS",
                 "/assets/imagens/vitamina_telafiltraveis", true, false, false, 20, 39);
-        vitrine("HML-KIT-BEM-ESTAR", "Kit Bem-estar Essencial", 199.90, 9, "KITS",
+        Produto kitBemEstar = vitrine("HML-KIT-BEM-ESTAR", "Kit Bem-estar Essencial", 199.90, 9, "KITS",
                 "/assets/imagens/objetivos/saude-bem-estar.webp", false, true, true, 8, 18);
-        conteudoKit("HML-KIT-MASSA", "3", "Whey Performance 900g • Creatina Forca 300g • Coqueteleira");
-        conteudoKit("HML-KIT-ROTINA", "2", "Whey Protein 900g • Complexo Vita Daily");
-        conteudoKit("HML-KIT-BEM-ESTAR", "3", "Complexo Vita Daily • Coqueteleira • Porta-capsulas");
+        conteudoKit(kitMassa, "3", "Whey Performance 900g • Creatina Forca 300g • Coqueteleira");
+        conteudoKit(kitRotina, "2", "Whey Protein 900g • Complexo Vita Daily");
+        conteudoKit(kitBemEstar, "3", "Complexo Vita Daily • Coqueteleira • Porta-capsulas");
 
         if (!cupons.existsByCodigoIgnoreCase("COLAB10")) {
             Cupom cupom = new Cupom(); cupom.setCodigo("COLAB10"); cupom.setDescricao("Cupom de homologacao vinculado");
@@ -67,29 +66,28 @@ public class HomologacaoDataInitializer implements CommandLineRunner {
     }
 
     private Usuario usuario(String email, String nome, String cpf, TipoUsuario tipo) {
-        Usuario usuario = usuarios.findByEmail(email).orElseGet(() -> {
+        return usuarios.findByEmail(email).orElseGet(() -> {
             Usuario u = new Usuario(); u.setEmail(email); u.setNome(nome); u.setCpf(cpf); u.setTelefone("11999999999");
             u.setSenha(encoder.encode("Teste@123")); u.setSaldoCashback(BigDecimal.ZERO);
-            return u;
+            u.setTipo(tipo); u.setAtivo(true);
+            u.setPermissaoRelatorios(tipo == TipoUsuario.COLABORADOR);
+            return usuarios.save(u);
         });
-        usuario.setNome(nome);
-        usuario.setCpf(cpf);
-        usuario.setTipo(tipo);
-        usuario.setAtivo(true);
-        return usuarios.save(usuario);
     }
 
     private void produto(String codigo, String nome, double preco, int estoque, boolean ativo, String categoria) {
-        Produto p = produtos.findByCodigoIgnoreCase(codigo).orElseGet(Produto::new);
+        if (produtos.existsByCodigoIgnoreCase(codigo)) return;
+        Produto p = new Produto();
         p.setCodigo(codigo); p.setNome(nome); p.setDescricao("Produto criado exclusivamente para homologacao do fluxo de vendas.");
         p.setMarca("Vita Test"); p.setUnidade("UN"); p.setPreco(BigDecimal.valueOf(preco)); p.setQuantidadeEstoque(estoque);
         p.setCategoria(categoria); p.setAtivo(ativo); produtos.save(p);
     }
 
-    private void vitrine(String codigo, String nome, double preco, int estoque, String categoria,
+    private Produto vitrine(String codigo, String nome, double preco, int estoque, String categoria,
                          String imagemUrl, boolean oferta, boolean kit, boolean destaque,
                          int descontoPercentual, long totalVendido) {
-        Produto p = produtos.findByCodigoIgnoreCase(codigo).orElseGet(Produto::new);
+        if (produtos.existsByCodigoIgnoreCase(codigo)) return null;
+        Produto p = new Produto();
         p.setCodigo(codigo);
         p.setNome(nome);
         p.setDescricao("Produto ficticio criado exclusivamente para validar a vitrine de homologacao.");
@@ -105,13 +103,12 @@ public class HomologacaoDataInitializer implements CommandLineRunner {
         p.setDescontoPercentual(oferta ? BigDecimal.valueOf(descontoPercentual) : null);
         p.setTotalVendido(totalVendido);
         p.setAtivo(true);
-        produtos.save(p);
+        return produtos.save(p);
     }
 
-    private void conteudoKit(String codigo, String quantidadeItens, String conteudo) {
-        Produto p = produtos.findByCodigoIgnoreCase(codigo).orElseThrow();
+    private void conteudoKit(Produto p, String quantidadeItens, String conteudo) {
+        if (p == null) return;
         p.getAtributos().put("quantidadeItens", quantidadeItens);
         p.getAtributos().put("conteudoKit", conteudo);
-        produtos.save(p);
     }
 }

@@ -18,8 +18,11 @@ public class CatalogoCadastroInitializer implements CommandLineRunner {
     @Override @Transactional
     public void run(String... args) {
         // Migra os valores existentes sem substituir nomes ou reativar cadastros administrativos.
-        produtos.findAll().stream().map(p -> p.getCategoria()).filter(java.util.Objects::nonNull).distinct().forEach(codigo -> {
-            if (cadastros.findByTipoAndCodigo("CATEGORIA", codigo).isPresent()) return;
+        var existentes = cadastros.findAllByOrderByTipoAscNomeAsc().stream()
+                .filter(c -> "CATEGORIA".equals(c.getTipo())).map(CatalogoCadastro::getCodigo)
+                .collect(java.util.stream.Collectors.toSet());
+        produtos.listarCategoriasCadastradas().forEach(codigo -> {
+            if (!existentes.add(codigo)) return;
             var cadastro = new CatalogoCadastro();
             cadastro.setTipo("CATEGORIA"); cadastro.setCodigo(codigo); cadastro.setNome(codigo.replace('_', ' '));
             cadastros.save(cadastro);

@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Heart, PackageCheck, ShoppingBag } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Product } from '../types/api'
 import { money, titleCase } from '../utils/format'
 import { useAuth } from '../app/AuthContext'
@@ -10,9 +10,28 @@ import { favoriteIds, toggleFavorite } from '../utils/commerce'
 
 import { ProductImage } from './ProductImage'
 
-export function ProductCard({ product }: { product: Product }) {
-  const { user } = useAuth(); const { add, loading:cartBusy } = useCart(); const [busy, setBusy] = useState(false); const [favorite, setFavorite] = useState(() => favoriteIds().includes(product.id)); const [added, setAdded] = useState(false)
-  useEffect(() => { if (user) api.favorites(user.id).then((items) => setFavorite(items.some((item) => item.id === product.id))).catch(() => undefined) },[user,product.id])
+export function ProductCard({ product, favoriteSelected, onFavoriteChange }: { product: Product; favoriteSelected?: boolean; onFavoriteChange?: (selected: boolean) => void }) {
+  const { user } = useAuth(); const { add, loading:cartBusy } = useCart(); const [busy, setBusy] = useState(false); const [favorite, setFavorite] = useState(() => favoriteSelected ?? favoriteIds().includes(product.id)); const [added, setAdded] = useState(false)
+  const favoriteMutation=useRef(false)
+  const [favoriteBusy,setFavoriteBusy]=useState(false)
+  const [favoriteError,setFavoriteError]=useState('')
+  useEffect(() => {
+    let current=true
+    if(favoriteSelected!==undefined){setFavorite(favoriteSelected);return}
+    if(user)void api.favorites(user.id).then(items=>{if(current&&!favoriteMutation.current)setFavorite(items.some(item=>item.id===product.id))}).catch(()=>undefined)
+    else setFavorite(favoriteIds().includes(product.id))
+    return()=>{current=false}
+  },[user?.id,product.id,favoriteSelected])
+  const changeFavorite=async()=>{
+    if(favoriteMutation.current)return
+    setFavoriteError('')
+    if(!user){const next=toggleFavorite(product.id);setFavorite(next);onFavoriteChange?.(next);return}
+    favoriteMutation.current=true;setFavoriteBusy(true)
+    const next=!favorite;setFavorite(next)
+    try{await(next?api.addFavorite(user.id,product.id):api.removeFavorite(user.id,product.id));onFavoriteChange?.(next)}
+    catch(error){setFavorite(!next);setFavoriteError(error instanceof Error?error.message:'Não foi possível atualizar o favorito. Tente novamente.')}
+    finally{favoriteMutation.current=false;setFavoriteBusy(false)}
+  }
   const discounted = Number(product.precoFinal) < Number(product.preco)
   const discountPercent = discounted
     ? Math.max(1, Math.round(Number(product.descontoPercentual) || ((Number(product.preco) - Number(product.precoFinal)) / Number(product.preco)) * 100))
@@ -29,12 +48,13 @@ export function ProductCard({ product }: { product: Product }) {
         {product.lancamento && <span className="new-badge">Novidade</span>}
         {product.kit && <span className="kit-badge"><PackageCheck size={13}/>{kitItemCount ? `Kit pronto · ${kitItemCount} itens` : 'Kit pronto'}</span>}
       </span>
-      <button className={`favorite-button ${favorite ? 'active' : ''}`} onClick={(e) => { e.preventDefault(); if (!user) { setFavorite(toggleFavorite(product.id)); return } const next=!favorite; setFavorite(next); void (next ? api.addFavorite(user.id,product.id) : api.removeFavorite(user.id,product.id)).catch(() => setFavorite(!next)) }} aria-label={favorite ? `Remover ${product.nome} dos favoritos` : `Favoritar ${product.nome}`}><Heart fill={favorite ? 'currentColor' : 'none'} /></button>
+      <button className={`favorite-button ${favorite ? 'active' : ''}`} disabled={favoriteBusy} aria-busy={favoriteBusy} onClick={e=>{e.preventDefault();void changeFavorite()}} aria-label={favorite ? `Remover ${product.nome} dos favoritos` : `Favoritar ${product.nome}`}><Heart fill={favorite ? 'currentColor' : 'none'} /></button>
       <ProductImage key={product.imagemUrl} src={product.imagemUrl} alt={product.nome} className="product-image" width="600" height="600" loading="lazy" decoding="async" />
     </Link>
     <div className="product-body">
       <span className="eyebrow">{product.marca || titleCase(product.categoria)}</span>
       <Link to={`/produto/${product.id}`}><h3>{product.nome}</h3></Link>
+      {favoriteError&&<p className="favorite-feedback" role="status">{favoriteError}</p>}
       {product.kit && kitContents && <p className="kit-contents">Inclui: {kitContents}</p>}
       {kitSavings > 0 && <p className="kit-savings">Separado: <del>{money(separateValue)}</del> <strong>Economize {money(kitSavings)}</strong></p>}
       <div className="availability"><Check size={14} /> {!product.ativo ? 'Indisponível' : product.quantidadeEstoque > 0 ? 'Disponível' : 'Esgotado'}</div>

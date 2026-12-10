@@ -15,6 +15,12 @@ public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpeci
     boolean existsByCodigoIgnoreCase(String codigo);
     Optional<Produto> findByCodigoIgnoreCase(String codigo);
 
+    @Query("select upper(p.codigo) from Produto p where p.codigo is not null")
+    List<String> listarCodigosNormalizados();
+
+    @Query("select distinct p.categoria from Produto p where p.categoria is not null")
+    List<String> listarCategoriasCadastradas();
+
     @Modifying(flushAutomatically = true)
     @Query("""
         update Produto p

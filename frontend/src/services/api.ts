@@ -59,17 +59,19 @@ const isAbortError = (error: unknown) => error instanceof DOMException && error.
 const csrfToken = (): Promise<CsrfToken> => {
   if (!csrfTokenPromise) {
     csrfTokenPromise = (async () => {
+      const signal = AbortSignal.timeout(CSRF_TIMEOUT_MS)
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const response = await fetch(`${API_URL}/auth/csrf`, {
             headers: { Accept: 'application/json' },
             credentials: 'include',
-            signal: AbortSignal.timeout(CSRF_TIMEOUT_MS),
+            signal,
           })
           if (RETRYABLE_STATUS.has(response.status) && attempt === 0) { await delay(1_000); continue }
           if (!response.ok) throw new ApiError(response.status >= 500 ? unavailable : 'Não foi possível iniciar a sessão. Tente novamente.', response.status)
           return response.json() as Promise<CsrfToken>
         } catch (error) {
+          if (signal.aborted) throw error
           if (attempt === 0 && !(error instanceof ApiError)) { await delay(1_000); continue }
           throw error
         }
@@ -97,20 +99,29 @@ export const request = async <T>(path: string, init: RequestInit = {}, authentic
   }
   let response: Response | undefined
   const maxAttempts = method === 'GET' && !init.signal ? 3 : 1
+  // O limite vale para toda a operação, incluindo tentativas transitórias.
+  // Recriar o sinal em cada fetch multiplicava a espera de leitura por três.
+  const signal = init.signal ?? AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS)
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       response = await fetch(`${API_URL}${path}`, {
         ...init,
         headers,
         credentials:'include',
-        signal: init.signal ?? AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS),
+        signal,
       })
       if (RETRYABLE_STATUS.has(response.status) && attempt + 1 < maxAttempts) {
         await delay(750 * (attempt + 1))
         continue
       }
+      if (method === 'GET' && response.ok && response.status !== 204 && !(response.headers.get('content-type') || '').includes('json')) {
+        if (attempt + 1 < maxAttempts) { await delay(750 * (attempt + 1)); continue }
+        throw new ApiError(unavailable, 503)
+      }
       break
     } catch (error) {
+      if (signal.aborted) throw new ApiError(isAbortError(signal.reason) ? timeoutFailure : networkFailure, 0)
+      if (error instanceof ApiError) throw error
       if (attempt + 1 < maxAttempts) { await delay(750 * (attempt + 1)); continue }
       throw new ApiError(isAbortError(error) ? timeoutFailure : networkFailure, 0)
     }

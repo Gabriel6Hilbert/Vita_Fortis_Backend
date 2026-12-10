@@ -31,9 +31,10 @@ public class CatalogoFtwDataInitializer implements CommandLineRunner {
     public void run(String... args) throws Exception {
         try (InputStream arquivo = new ClassPathResource("catalogo-ftw.json").getInputStream()) {
             List<ProdutoCatalogo> catalogo = objectMapper.readValue(arquivo, new TypeReference<>() {});
+            var existentes = new java.util.HashSet<>(produtos.listarCodigosNormalizados());
             for (ProdutoCatalogo item : catalogo) {
-                Produto produto = produtos.findByCodigoIgnoreCase(item.codigo()).orElseGet(Produto::new);
-                if (produto.getId() != null) continue;
+                if (!existentes.add(item.codigo().toUpperCase(java.util.Locale.ROOT))) continue;
+                Produto produto = new Produto();
                 if (produto.getId() == null) {
                     produto.setCodigo(item.codigo());
                     produto.setNome(item.nome());

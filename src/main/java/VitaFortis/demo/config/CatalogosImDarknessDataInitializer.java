@@ -46,9 +46,11 @@ public class CatalogosImDarknessDataInitializer implements CommandLineRunner {
     public void run(String... args) throws Exception {
         try (InputStream arquivo = new ClassPathResource(CATALOGO).getInputStream()) {
             List<ProdutoCatalogo> catalogo = objectMapper.readValue(arquivo, new TypeReference<>() {});
+            var existentes = new java.util.HashSet<>(produtos.listarCodigosNormalizados());
+            var imagensExistentes = new java.util.HashSet<>(imagens.listarNomes());
             for (ProdutoCatalogo item : catalogo) {
-                persistirImagem(item);
-                if (produtos.findByCodigoIgnoreCase(item.codigo()).isPresent()) continue;
+                if (imagensExistentes.add(item.imagemNome())) persistirImagem(item);
+                if (!existentes.add(item.codigo().toUpperCase(java.util.Locale.ROOT))) continue;
 
                 Produto produto = new Produto();
                 produto.setCodigo(item.codigo());
@@ -71,7 +73,6 @@ public class CatalogosImDarknessDataInitializer implements CommandLineRunner {
     }
 
     private void persistirImagem(ProdutoCatalogo item) throws Exception {
-        if (imagens.existsById(item.imagemNome())) return;
         byte[] conteudo = new ClassPathResource(item.imagemResource()).getContentAsByteArray();
         if (conteudo.length == 0 || conteudo.length > 5 * 1024 * 1024) {
             throw new IllegalStateException("Imagem inválida para " + item.codigo());
