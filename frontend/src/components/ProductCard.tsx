@@ -6,31 +6,40 @@ import { money, titleCase } from '../utils/format'
 import { useAuth } from '../app/AuthContext'
 import { useCart } from '../app/CartContext'
 import { api } from '../services/api'
-import { favoriteIds, toggleFavorite } from '../utils/commerce'
+import { favoriteIds, notifyFavoritesChanged, toggleFavorite } from '../utils/commerce'
 
 import { ProductImage } from './ProductImage'
 
 export function ProductCard({ product, favoriteSelected, onFavoriteChange }: { product: Product; favoriteSelected?: boolean; onFavoriteChange?: (selected: boolean) => void }) {
   const { user } = useAuth(); const { add, loading:cartBusy } = useCart(); const [busy, setBusy] = useState(false); const [favorite, setFavorite] = useState(() => favoriteSelected ?? favoriteIds().includes(product.id)); const [added, setAdded] = useState(false)
   const favoriteMutation=useRef(false)
+  const favoriteRevision=useRef(0)
   const [favoriteBusy,setFavoriteBusy]=useState(false)
   const [favoriteError,setFavoriteError]=useState('')
   useEffect(() => {
     let current=true
-    if(favoriteSelected!==undefined){setFavorite(favoriteSelected);return}
-    if(user)void api.favorites(user.id).then(items=>{if(current&&!favoriteMutation.current)setFavorite(items.some(item=>item.id===product.id))}).catch(()=>undefined)
+    const version=++favoriteRevision.current
+    favoriteMutation.current=false;setFavoriteBusy(false)
+    if(favoriteSelected!==undefined)setFavorite(favoriteSelected)
+    else if(user)void api.favorites(user.id).then(items=>{if(current&&version===favoriteRevision.current)setFavorite(items.some(item=>item.id===product.id))}).catch(()=>undefined)
     else setFavorite(favoriteIds().includes(product.id))
-    return()=>{current=false}
+    return()=>{current=false;favoriteRevision.current+=1}
   },[user?.id,product.id,favoriteSelected])
   const changeFavorite=async()=>{
     if(favoriteMutation.current)return
     setFavoriteError('')
     if(!user){const next=toggleFavorite(product.id);setFavorite(next);onFavoriteChange?.(next);return}
+    const version=++favoriteRevision.current
+    const owner=user.id
     favoriteMutation.current=true;setFavoriteBusy(true)
     const next=!favorite;setFavorite(next)
-    try{await(next?api.addFavorite(user.id,product.id):api.removeFavorite(user.id,product.id));onFavoriteChange?.(next)}
-    catch(error){setFavorite(!next);setFavoriteError(error instanceof Error?error.message:'Não foi possível atualizar o favorito. Tente novamente.')}
-    finally{favoriteMutation.current=false;setFavoriteBusy(false)}
+    try{
+      await(next?api.addFavorite(owner,product.id):api.removeFavorite(owner,product.id))
+      if(version===favoriteRevision.current)onFavoriteChange?.(next)
+      notifyFavoritesChanged(owner)
+    }
+    catch(error){if(version===favoriteRevision.current){setFavorite(!next);setFavoriteError(error instanceof Error?error.message:'Não foi possível atualizar o favorito. Tente novamente.')}}
+    finally{if(version===favoriteRevision.current){favoriteMutation.current=false;setFavoriteBusy(false)}}
   }
   const discounted = Number(product.precoFinal) < Number(product.preco)
   const discountPercent = discounted

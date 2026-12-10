@@ -8,7 +8,7 @@ import { ProductCard } from '../components/ProductCard'
 import { ErrorState, Loading } from '../components/States'
 import { api } from '../services/api'
 import type { Product, Review } from '../types/api'
-import { addRecentlyViewed, favoriteIds, toggleFavorite } from '../utils/commerce'
+import { addRecentlyViewed, favoriteIds, notifyFavoritesChanged, toggleFavorite } from '../utils/commerce'
 import { money, titleCase } from '../utils/format'
 
 export function ProductPage(){
@@ -53,7 +53,7 @@ export function ProductPage(){
  useEffect(()=>{setPurchaseMessage('')},[id])
  if(error)return <div className="page container"><ErrorState message={error} retry={load}/></div>;if(!product)return <div className="page container"><Loading/></div>
  const addItem=async()=>{setAdding(true);setPurchaseMessage('');try{await add(product.id,quantity);setPurchaseMessage('Produto adicionado à sacola. Você pode continuar comprando.')}catch(e){setPurchaseMessage(e instanceof Error?e.message:'Erro ao adicionar.')}finally{setAdding(false)}}
- const changeFavorite=async()=>{if(!user){setFavorite(toggleFavorite(product.id));return}const next=!favorite;setFavorite(next);try{await(next?api.addFavorite(user.id,product.id):api.removeFavorite(user.id,product.id))}catch(e){setFavorite(!next);setError(e instanceof Error?e.message:'Não foi possível atualizar o favorito.')}}
+ const changeFavorite=async()=>{if(!user){setFavorite(toggleFavorite(product.id));return}const next=!favorite;setFavorite(next);try{await(next?api.addFavorite(user.id,product.id):api.removeFavorite(user.id,product.id));notifyFavoritesChanged(user.id)}catch(e){setFavorite(!next);setError(e instanceof Error?e.message:'Não foi possível atualizar o favorito.')}}
  const submitReview=async(e:FormEvent)=>{e.preventDefault();if(!user)return navigate('/entrar');setBusy(true);try{await api.createReview(product.id,{usuarioId:user.id,nota:rating,comentario:comment});setComment('');setReviewMessage('Avaliação enviada com sucesso.');setReviews(await api.reviews(product.id))}catch(err){setReviewMessage(err instanceof Error?err.message:'Não foi possível enviar a avaliação.')}finally{setBusy(false)}}
  const separateValue=Number(product.valorItensSeparados);const kitSavings=product.kit&&separateValue>Number(product.precoFinal)?separateValue-Number(product.precoFinal):0
  const publicAttributes=Object.entries(product.atributos||{}).filter(([key])=>!['quantidadeItens','conteudoKit'].includes(key))

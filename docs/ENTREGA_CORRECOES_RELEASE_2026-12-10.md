@@ -9,6 +9,8 @@ Correções dos achados do reteste do cliente, preservando as alterações preex
 - Estados vazios, botão de limpar filtros e avaliações têm contraste coerente com sua superfície. Layout preservado.
 - Leituras HTTP compartilham o limite90s entre tentativas, em vez de até3×90s. Timeout/abort não é repetido. HTTP200 com HTML de inicialização não é interpretado como dado JSON nulo. Escritas não têm replay automático. CSRF também usa limite único90s.
 - Log SQL explícito desativado no perfil homologacao, como já ocorria em prod.
+- Ajuste após smoke público: conclusão de favorito notifica a lista que foi aberta durante a gravação, vinculando evento/versão à conta. Leitura antiga e evento de outra conta não sobrescrevem a seleção. Caminho do detalhe também notifica. Dez regressões novas em390/1440 aprovadas, além da compatibilidade nas quatro larguras.
+- Atalho flutuante WhatsApp fica restrito à loja pública e não cobre controles de ADMIN/COLABORADOR.
 
 ## Evidências locais
 

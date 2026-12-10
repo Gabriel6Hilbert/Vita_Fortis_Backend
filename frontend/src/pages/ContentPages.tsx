@@ -7,7 +7,7 @@ import { Empty, ErrorState, Loading } from '../components/States'
 import { api } from '../services/api'
 import type { SupportSettings } from '../services/support'
 import type { BrandSummary, GoalSummary, Product, StoreInfo } from '../types/api'
-import { favoriteIds } from '../utils/commerce'
+import { FAVORITES_CHANGED, favoriteIds, favoritesVersion, type FavoritesChange } from '../utils/commerce'
 
 export function FavoritesPage() {
   const {user}=useAuth()
@@ -17,10 +17,17 @@ export function FavoritesPage() {
   const [attempt,setAttempt]=useState(0)
   useEffect(()=>{
     let current=true
+    const owner=user?.id??null
+    const version=favoritesVersion(owner)
+    const changed=(event:Event)=>{
+      const change=(event as CustomEvent<FavoritesChange>).detail
+      if(change?.userId===owner&&change.version>version){current=false;setAttempt(value=>value+1)}
+    }
+    window.addEventListener(FAVORITES_CHANGED,changed)
     setLoading(true);setError('');setProducts([])
     const source=user?.id?api.favorites(user.id):Promise.all(favoriteIds().map(id=>api.product(id)))
-    void source.then(items=>{if(current)setProducts(items)}).catch((cause:unknown)=>{if(current)setError(cause instanceof Error?cause.message:'Não foi possível carregar seus favoritos.')}).finally(()=>{if(current)setLoading(false)})
-    return()=>{current=false}
+    void source.then(items=>{if(current&&version===favoritesVersion(owner))setProducts(items)}).catch((cause:unknown)=>{if(current)setError(cause instanceof Error?cause.message:'Não foi possível carregar seus favoritos.')}).finally(()=>{if(current)setLoading(false)})
+    return()=>{current=false;window.removeEventListener(FAVORITES_CHANGED,changed)}
   },[user?.id,attempt])
   return <div className="page container"><header className="page-header"><Heart/><span className="eyebrow">Sua seleção</span><h1>Favoritos</h1><p>Produtos salvos {user?'na sua conta':'neste navegador'} para você rever quando quiser.</p></header>{loading?<Loading/>:error?<ErrorState message={error} retry={()=>setAttempt(value=>value+1)}/>:!products.length?<Empty title="Nenhum favorito ainda" text="Use o coração nos produtos para montar sua seleção."/>:<div className="product-grid">{products.map(product=><ProductCard key={product.id} product={product} favoriteSelected onFavoriteChange={selected=>{if(!selected)setProducts(items=>items.filter(item=>item.id!==product.id))}}/>)}</div>}</div>
 }
