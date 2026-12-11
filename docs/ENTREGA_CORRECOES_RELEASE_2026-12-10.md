@@ -11,6 +11,7 @@ Correções dos achados do reteste do cliente, preservando as alterações preex
 - Log SQL explícito desativado no perfil homologacao, como já ocorria em prod.
 - Ajuste após smoke público: conclusão de favorito notifica a lista que foi aberta durante a gravação, vinculando evento/versão à conta. Leitura antiga e evento de outra conta não sobrescrevem a seleção. Caminho do detalhe também notifica. Dez regressões novas em390/1440 aprovadas, além da compatibilidade nas quatro larguras.
 - Atalho flutuante WhatsApp fica restrito à loja pública e não cobre controles de ADMIN/COLABORADOR.
+- Fechamento da troca de perfil: login aguarda confirmação do logout anterior. Saída não confirmada bloqueia novo POSTlogin, inclusive após recarga; tentativa seguinte permite confirmar saída e recuperar. Proteção de versão impede leitura antiga restaurar outro usuário. Oito casos390/1440 e regressão de sessão aprovados, além de lint/build. Sem mudança de senha ou nova regra de autorização.
 
 ## Evidências locais
 
