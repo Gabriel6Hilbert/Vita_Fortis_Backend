@@ -38,8 +38,8 @@ public final class AccountSessionFilter extends OncePerRequestFilter {
                 && session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
                 instanceof SecurityContext context && context.getAuthentication() != null) {
             var auth = context.getAuthentication();
-            boolean vigente = usuarios.findByEmail(auth.getName())
-                    .filter(usuario -> usuario.isAtivo() && auth.getAuthorities()
+            boolean vigente = usuarios.consultarEstadoSessao(auth.getName())
+                    .filter(usuario -> usuario.getAtivo() && auth.getAuthorities()
                             .contains(new SimpleGrantedAuthority("ROLE_" + usuario.getTipo().name())))
                     .isPresent();
             if (!vigente) {

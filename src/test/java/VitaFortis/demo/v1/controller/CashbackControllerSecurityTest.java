@@ -24,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CashbackController.class)
 @Import(SecurityConfig.class)
 class CashbackControllerSecurityTest {
+    @MockitoBean
+    VitaFortis.demo.v1.mapper.UsuarioMapper usuarioMapper;
     @Autowired MockMvc mvc;
     @MockitoBean CashbackService cashback;
     @MockitoBean UsuarioRepository usuarios;

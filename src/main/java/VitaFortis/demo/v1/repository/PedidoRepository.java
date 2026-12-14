@@ -21,6 +21,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long>, org.sprin
     List<VitaFortis.demo.v1.dto.PedidoAtendimentoDto> listarParaAtendimento(@Param("email") String email);
 
     Optional<Pedido> findByChaveIdempotencia(String chaveIdempotencia);
+    @Query("select local datetime")
+    java.time.LocalDateTime horarioBanco();
+    Optional<Pedido> findFirstByUsuarioIdAndStatusPagamentoAndPagamentoStatusProvedor(Long usuarioId,
+            VitaFortis.demo.v1.enums.StatusPagamento status, String statusProvedor);
     Optional<Pedido> findFirstByUsuarioIdAndChaveIdempotenciaIsNotNullAndReferenciaPagamentoIsNullAndStatusPagamento(Long usuarioId, VitaFortis.demo.v1.enums.StatusPagamento status);
     long countByCupomUtilizadoId(Long cupomId);
     List<Pedido> findAllByUsuarioIdOrderByDataPedidoDesc(Long usuarioId);

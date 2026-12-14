@@ -83,14 +83,13 @@ public class ProdutoService {
                 .orElseThrow(() -> new IllegalArgumentException("Produto nao encontrado"));
 
         String codigo = dto.getCodigo().trim().toUpperCase();
-        produtoRepository.findAll().stream()
-                .filter(outro -> outro.getCodigo() != null && outro.getCodigo().equalsIgnoreCase(codigo))
-                .filter(outro -> !outro.getId().equals(produtoId))
-                .findFirst()
-                .ifPresent(outro -> { throw new IllegalArgumentException("Codigo de produto ja cadastrado"); });
+        if (produtoRepository.existsByCodigoIgnoreCaseAndIdNot(codigo, produtoId)) {
+            throw new IllegalArgumentException("Codigo de produto ja cadastrado");
+        }
 
         cadastros.validarProduto(dto, entity);
         produtoMapper.updateFromDto(dto, entity);
+        entity.setCodigo(codigo);
 
         if (entity.getPreco() == null || entity.getPreco().signum() < 0) throw new IllegalArgumentException("Preço invalido");
         if (entity.getQuantidadeEstoque() == null || entity.getQuantidadeEstoque() < 0) throw new IllegalArgumentException("Estoque invalido");

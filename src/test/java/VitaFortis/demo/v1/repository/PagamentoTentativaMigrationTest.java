@@ -13,7 +13,7 @@ class PagamentoTentativaMigrationTest {
             s.execute("insert into pedido values(41,449.82),(42,449.82)");
         }
         var f=Flyway.configure().dataSource(url,"sa","").baselineOnMigrate(true).baselineVersion("11").load();
-        assertEquals(1,f.migrate().migrationsExecuted); assertEquals(0,f.migrate().migrationsExecuted);
+        assertEquals(2,f.migrate().migrationsExecuted); assertEquals(0,f.migrate().migrationsExecuted);
         try(var c=DriverManager.getConnection(url,"sa","");var s=c.createStatement()) {
             try(var r=s.executeQuery("select count(*),sum(total) from pedido")) {
                 r.next();assertEquals(2,r.getInt(1));assertEquals("899.64",r.getBigDecimal(2).toPlainString());

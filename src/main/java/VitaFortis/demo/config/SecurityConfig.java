@@ -25,11 +25,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    UserDetailsService userDetailsService(UsuarioRepository usuarios) {
+    UserDetailsService userDetailsService(UsuarioRepository usuarios, VitaFortis.demo.v1.mapper.UsuarioMapper mapper) {
         return email -> usuarios.findByEmail(email.trim().toLowerCase())
                 .filter(usuario -> usuario.isAtivo())
-                .map(usuario -> User.withUsername(usuario.getEmail()).password(usuario.getSenha())
-                        .roles(usuario.getTipo().name()).build())
+                .map(usuario -> new LoginAccount(usuario.getEmail(), usuario.getSenha(),
+                        usuario.getTipo().name(), mapper.toResponseDto(usuario)))
                 .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException("Usuario nao encontrado"));
     }
 

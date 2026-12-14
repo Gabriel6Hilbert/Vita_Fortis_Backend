@@ -13,6 +13,7 @@ import java.util.List;
 public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpecificationExecutor<Produto> {
 
     boolean existsByCodigoIgnoreCase(String codigo);
+    boolean existsByCodigoIgnoreCaseAndIdNot(String codigo, Long id);
     Optional<Produto> findByCodigoIgnoreCase(String codigo);
 
     @Query("select upper(p.codigo) from Produto p where p.codigo is not null")

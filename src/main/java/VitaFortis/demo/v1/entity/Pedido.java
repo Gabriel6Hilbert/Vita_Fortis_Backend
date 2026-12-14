@@ -106,6 +106,15 @@ public class Pedido {
     @Column(name = "ASSINATURA_REVISAO", length = 64)
     private String assinaturaRevisao;
 
+    @Column(name = "PAGAMENTO_EXECUCAO_ID", length = 36)
+    private String pagamentoExecucaoId;
+
+    @Column(name = "PAGAMENTO_EXECUCAO_ATE")
+    private LocalDateTime pagamentoExecucaoAte;
+
+    @Column(name = "PAGAMENTO_STATUS_PROVEDOR", length = 20)
+    private String pagamentoStatusProvedor;
+
     // Compatibilidade com bancos criados antes da remoção do programa de fidelidade.
     // O campo não participa das regras atuais de venda e permanece sempre zerado.
     @Column(name = "PONTOS_GERADOS", nullable = false)

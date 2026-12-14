@@ -1,4 +1,4 @@
-import { ArrowRight, Minus, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CreditCard, LockKeyhole, MapPin, Minus, Plus, QrCode, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../app/AuthContext";
@@ -10,6 +10,7 @@ import { UFS, validateAddress } from "../utils/customerValidation";
 import { money } from "../utils/format";
 import { encryptSandboxCard } from "../services/pagbank";
 import { paymentConfig, type PaymentMode } from "../services/payment";
+import "./CartPage.css";
 
 const emptyAddress: AddressInput = {
   apelido: "Casa",
@@ -109,22 +110,28 @@ export function CartPage() {
     if (cart?.precoAlterado) setMessage("O preço de um ou mais produtos foi atualizado. Revise os novos valores antes de confirmar.");
   }, [cart?.versao, cart?.precoAlterado]);
 
+  useEffect(() => {
+    if (!reviewing || payment !== 'CARTAO' || !pagBankPublicKey || !cardFields.current) return;
+    cardFields.current.focus({ preventScroll: true });
+    cardFields.current.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, [reviewing, payment, pagBankPublicKey]);
+
   if (loading && !cart)
     return (
-      <div className="page container">
+      <div className="page container checkout-page">
         <Loading />
       </div>
     );
   if (cartError && !cart)
     return (
-      <div className="page container">
+      <div className="page container checkout-page">
         <ErrorState message={cartError} retry={refresh} />
       </div>
     );
   const pendingPanel = pendingGuest.length > 0 && <section className="review-alert" role="alert"><strong>Itens preservados da sacola de visitante</strong><p>{cartError || "Confira os itens que ainda não foram transferidos."}</p>{pendingGuest.map(item=><div key={item.itemId}><span>{item.produtoNome} — {item.quantidade} unidade(s)</span><button type="button" disabled={loading} onClick={()=>void correctGuest(item.itemId,Math.max(1,item.quantidade-1)).catch(error=>setMessage(error.message))}>Corrigir quantidade de {item.produtoNome}</button><button type="button" disabled={loading} onClick={()=>discardGuest(item.itemId)}>Remover item preservado</button></div>)}<button type="button" className="button secondary" disabled={loading} onClick={()=>void retryTransfer()}>Tentar transferência novamente</button>{message&&<p>{message}</p>}</section>;
   if (!cart?.carrinhoItens.length)
     return (
-      <div className="page container">
+      <div className="page container checkout-page checkout-empty">
         {pendingPanel}
         <Empty
           title="Sua sacola está vazia"
@@ -138,6 +145,7 @@ export function CartPage() {
       </div>
     );
 
+  const itemCount = cart.carrinhoItens.reduce((count, item) => count + item.quantidade, 0);
   const finish = async (event: FormEvent) => {
     event.preventDefault();
     if (!user) { navigate('/entrar', { state: { from: '/sacola' } }); return; }
@@ -205,7 +213,7 @@ export function CartPage() {
         await refresh().catch(() => undefined);
         return;
       }
-      // O servidor esvazia a sacola na mesma transação que cria o pedido.
+      // O servidor decide a limpeza da sacola conforme a tentativa e a versão revisada.
       void refresh();
       navigate(`/pedidos?novo=${order.id}`, { state: { checkoutOrder: order } });
     } catch (error) {
@@ -281,10 +289,18 @@ export function CartPage() {
 
 
   return (
-    <div className="page container">
-      <header className="page-header compact">
-        <span className="eyebrow">Sua seleção</span>
-        <h1>Sacola e checkout</h1>
+    <div className="page container checkout-page">
+      <Link className="checkout-back" to="/catalogo"><ArrowLeft size={16} /> Continuar comprando</Link>
+      <header className="checkout-heading">
+        <div><span className="eyebrow">Vita Fortis · Sua seleção</span>
+          <h1>Sacola e checkout</h1>
+          <p>Confira seus produtos e escolha como receber.</p>
+        </div>
+        <nav className="checkout-jumps" aria-label="Nesta página">
+          <a href="#checkout-items"><span>01</span> Sacola</a>
+          <a href="#checkout-details"><span>02</span> Entrega e pagamento</a>
+          <a href="#checkout-summary"><span>03</span> Resumo</a>
+        </nav>
       </header>
       <dialog className="cart-removal-dialog" ref={removalDialog} aria-labelledby="cart-removal-title" onClose={() => setRemoval(null)}>
         <h2 id="cart-removal-title">{removal?.message}</h2>
@@ -295,7 +311,9 @@ export function CartPage() {
       </dialog>
       {pendingPanel}
       <form className="cart-layout" onSubmit={finish}>
-        <section className="cart-items">
+        <div className="checkout-main">
+        <section className="cart-items" id="checkout-items" aria-labelledby="checkout-items-title">
+          <header className="checkout-section-heading"><div><ShoppingBag size={20} /><h2 id="checkout-items-title">Na sua sacola</h2></div><span>{itemCount} {itemCount === 1 ? 'item' : 'itens'}</span></header>
           {cart.carrinhoItens.map((original) => { const priced = quote?.itens.find(item => item.produtoId === original.produtoId); const item = priced ? { ...original, precoUnitario: priced.precoUnitario, subtotal: priced.subtotal } : original; return (
             <article className="cart-item" key={item.itemId}>
               <div className="cart-thumb">
@@ -335,6 +353,7 @@ export function CartPage() {
                 </div>
               </div>
               <div className="cart-item-price">
+                <span className="cart-item-price-label">Total do item</span>
                 <strong>{money(item.subtotal)}</strong>
                 <button
                   type="button"
@@ -359,8 +378,8 @@ export function CartPage() {
             <Trash2 size={16} /> {clearing ? "Limpando…" : "Limpar sacola"}
           </button>
         </section>
-        <aside className="summary">
-          <h2>Finalização</h2>
+        <section className="checkout-panel" id="checkout-details" aria-labelledby="checkout-details-title">
+          <header className="checkout-panel-heading"><span className="checkout-section-index">02</span><div><h2 id="checkout-details-title">Detalhes da compra</h2><p>Seu pedido, do seu jeito.</p></div></header>
           {reviewing && (
             <div className="review-alert">
               <strong>Revisão final</strong>
@@ -370,7 +389,7 @@ export function CartPage() {
             </div>
           )}
           <div className="checkout-section">
-            <div className="review-alert" role="status"><strong>{!user ? 'Entre para finalizar' : paymentMode === 'PAGBANK_SANDBOX' ? 'PagBank sandbox — pagamentos de teste' : paymentMode === 'LOCAL_SIMULADO' ? 'Pagamento local simulado' : 'Pagamento indisponível'}</strong><span>{!user ? 'Entre na sua conta para verificar as opções de pagamento.' : paymentMode === 'PAGBANK_SANDBOX' ? 'Use somente dados de teste autorizados pelo PagBank. Cartões são criptografados pelo SDK do provedor. Nenhuma cobrança real deve ser realizada.' : paymentMode === 'LOCAL_SIMULADO' ? 'Nenhuma cobrança é enviada ao PagBank. Não informe dados de cartão ou Pix. Este ambiente não gera QR Code funcional.' : paymentMode === 'INDISPONIVEL' ? 'O serviço de pagamento está indisponível neste ambiente. Tente novamente mais tarde.' : paymentConfigError || 'Verificando a disponibilidade do serviço de pagamento…'}</span></div>
+            <h3 className="checkout-subheading"><Truck size={18} /> Entrega ou retirada</h3>
             <label className="checkout-field">
               Como deseja receber?
               <select
@@ -404,6 +423,7 @@ export function CartPage() {
                     ))}
                   </select>
                 </label>
+                {addresses.filter(address => address.id === addressId).map(address => <div className="delivery-address-preview" key={address.id}><MapPin size={18}/><div><strong>{address.logradouro}, {address.numero}</strong>{address.complemento && <p>{address.complemento}</p>}<p>{address.bairro} · {address.cidade} — {address.uf}</p><span>CEP {address.cep}</span></div></div>)}
               </div>
             ) : (
               <div className="checkout-section address-section-cart">
@@ -414,6 +434,9 @@ export function CartPage() {
                     <input
                       required
                       pattern="[0-9]{8}"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      maxLength={8}
                       value={newAddress.cep}
                       onChange={(event) =>
                         field("cep", event.target.value.replace(/\D/g, ""))
@@ -473,7 +496,8 @@ export function CartPage() {
                 </div>
               </div>
             ))}
-          <div className="checkout-section">
+          <div className="checkout-section checkout-payment">
+            <h3 className="checkout-subheading"><CreditCard size={18} /> Forma de pagamento</h3>
             <label className="checkout-field">
               Pagamento
               <select
@@ -485,17 +509,33 @@ export function CartPage() {
                 <option value="CARTAO">Cartão</option>
               </select>
             </label>
+            {payment === "PIX" && paymentMode === 'PAGBANK_SANDBOX' && <p className="payment-method-note"><QrCode size={20}/><span>Ao confirmar o pedido, acompanhe a geração do Pix em <strong>Meus pedidos</strong>.</span></p>}
+            {payment === "CARTAO" && paymentMode === 'PAGBANK_SANDBOX' && !reviewing && <p className="payment-method-note"><LockKeyhole size={18}/><span>Os dados do cartão serão solicitados após a revisão do pedido.</span></p>}
             {reviewing && payment === "CARTAO" && pagBankPublicKey && (
-              <fieldset ref={cardFields} className="checkout-section" disabled={ordering}>
-                <legend>Use apenas cartão fictício do sandbox</legend>
-                <label className="checkout-field">Titular <input name="cardHolder" required autoComplete="off" /></label>
-                <label className="checkout-field">Número <input name="cardNumber" required inputMode="numeric" autoComplete="off" /></label>
-                <label className="checkout-field">Mês <input name="cardMonth" required inputMode="numeric" maxLength={2} autoComplete="off" /></label>
-                <label className="checkout-field">Ano <input name="cardYear" required inputMode="numeric" maxLength={4} autoComplete="off" /></label>
-                <label className="checkout-field">CVV <input name="cardCode" type="password" required inputMode="numeric" maxLength={4} autoComplete="off" /></label>
+              <fieldset ref={cardFields} className="card-entry" disabled={ordering} tabIndex={-1}>
+                <legend>Dados do cartão</legend>
+                <p className="card-test-note">Use apenas cartão fictício do sandbox</p>
+                <div className="card-entry-grid">
+                  <label className="checkout-field card-field-full">Titular do cartão <input name="cardHolder" required autoComplete="off" placeholder="Nome impresso no cartão" /></label>
+                  <label className="checkout-field card-field-full">Número do cartão <span className="card-number-input"><CreditCard size={20} aria-hidden="true"/><input name="cardNumber" required inputMode="numeric" autoComplete="off" placeholder="0000 0000 0000 0000" /></span></label>
+                  <fieldset className="card-expiry"><legend>Validade</legend><div>
+                    <label className="checkout-field"><span>Mês</span><input name="cardMonth" required inputMode="numeric" maxLength={2} autoComplete="off" placeholder="MM" /></label>
+                    <span className="card-expiry-divider" aria-hidden="true">/</span>
+                    <label className="checkout-field"><span>Ano</span><input name="cardYear" required inputMode="numeric" maxLength={4} autoComplete="off" placeholder="AAAA" /></label>
+                  </div></fieldset>
+                  <label className="checkout-field card-code-field">CVV <input name="cardCode" type="password" required inputMode="numeric" maxLength={4} autoComplete="off" placeholder="•••" aria-describedby="card-code-hint" /><small id="card-code-hint">3 ou 4 dígitos do cartão.</small></label>
+                </div>
+                <p className="card-security-note"><LockKeyhole size={15}/><span>Dados criptografados pelo PagBank ao confirmar. Não salvamos os dados do cartão.</span></p>
               </fieldset>
             )}
+            <div className="payment-environment" role="status"><strong>{!user ? 'Entre para finalizar' : paymentMode === 'PAGBANK_SANDBOX' ? 'PagBank sandbox — pagamentos de teste' : paymentMode === 'LOCAL_SIMULADO' ? 'Pagamento local simulado' : 'Pagamento indisponível'}</strong><span>{!user ? 'Entre na sua conta para verificar as opções de pagamento.' : paymentMode === 'PAGBANK_SANDBOX' ? 'Use somente dados de teste autorizados pelo PagBank. Cartões são criptografados pelo SDK do provedor. Nenhuma cobrança real deve ser realizada.' : paymentMode === 'LOCAL_SIMULADO' ? 'Nenhuma cobrança é enviada ao PagBank. Não informe dados de cartão ou Pix. Este ambiente não gera QR Code funcional.' : paymentMode === 'INDISPONIVEL' ? 'O serviço de pagamento está indisponível neste ambiente. Tente novamente mais tarde.' : paymentConfigError || 'Verificando a disponibilidade do serviço de pagamento…'}</span></div>
           </div>
+        </section>
+        </div>
+        <aside className="summary" id="checkout-summary" aria-labelledby="checkout-summary-title">
+          <header className="checkout-summary-heading"><span className="eyebrow">Tudo conferido?</span><h2 id="checkout-summary-title">Resumo do pedido</h2></header>
+          <div className="checkout-summary-body">
+          <div className="checkout-selection"><span><MapPin size={16}/>{receiving === 'RETIRADA' ? 'Retirada na loja' : 'Entrega no endereço'}</span><span>{payment === 'PIX' ? <QrCode size={16}/> : <CreditCard size={16}/>} {payment === 'PIX' ? 'Pix' : 'Cartão'}</span></div>
           <div className="summary-line">
             <span>Subtotal</span>
             <strong>{money(quote?.subtotal ?? cart.subtotal ?? total)}</strong>
@@ -571,6 +611,8 @@ export function CartPage() {
               </>
             )}
           </button>
+          <p className="checkout-action-hint"><LockKeyhole size={14}/>{reviewing ? 'Confirme somente depois de conferir todos os valores.' : 'Você ainda vai revisar os valores antes de confirmar.'}</p>
+          </div>
         </aside>
       </form>
     </div>

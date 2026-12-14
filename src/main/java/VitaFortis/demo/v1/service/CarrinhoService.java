@@ -310,6 +310,13 @@ public class CarrinhoService {
         carrinhoRepository.saveAndFlush(carrinho);
     }
 
+    /** Chamado sob a transação curta do pagamento, sem reprecificar a intenção já persistida. */
+    public Carrinho revisaoParaPagamento(Long usuarioId, String email) {
+        validarProprietario(usuarioId, email);
+        usuarioRepository.findParaAtualizacao(usuarioId);
+        return carrinhoRepository.findAtivoParaAtualizacao(usuarioId).orElse(null);
+    }
+
     private CarrinhoResponseDto resposta(Carrinho carrinho) {
         carrinho.getItens().removeIf(item -> !item.getProduto().isAtivo());
         List<AlteracaoPrecoDto> alteracoes = reconciliarPrecos(carrinho);

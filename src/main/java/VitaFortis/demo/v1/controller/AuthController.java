@@ -44,7 +44,11 @@ public class AuthController {
         var session = request.getSession(true);
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
         session.setAttribute(AccountSessionFilter.LOGIN_SESSION_ATTRIBUTE, true);
-        return usuarios.buscarPorEmail(dto.getEmail());
+        if (authentication.getPrincipal() instanceof VitaFortis.demo.config.LoginAccount account) {
+            var response = account.consumeResponse();
+            if (response != null) return response;
+        }
+        return usuarios.buscarPorEmail(authentication.getName());
     }
 
     @PostMapping("/logout") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)

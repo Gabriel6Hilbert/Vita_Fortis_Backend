@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 
 const base=process.env.QA_URL||'http://127.0.0.1:5197'
 if(!/^http:\/\/(127\.0\.0\.1|localhost):/.test(base))throw new Error('Somente ambiente local')
-const out=fileURLToPath(new URL('../../output/correcoes-release-2026-12-10/frontend/favorites-navigation',import.meta.url))
+const out=process.env.QA_OUTPUT||fileURLToPath(new URL('../../output/correcoes-release-2026-12-10/frontend/favorites-navigation',import.meta.url))
 await fs.mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const users=[991,992].map(id=>({id,nome:'Cliente fixture '+id,email:'fixture'+id+'@cliente.test',tipoUsuario:'CLIENTE',ativo:true}))

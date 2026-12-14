@@ -1,4 +1,5 @@
 import type { AdminPrivacyRequest, CatalogRegistration, Address, AddressInput, AdminMetrics, BrandSummary, Cart, CategorySummary, CollaboratorReport, CollaboratorSummary, Coupon, GoalSummary, Order, OrderDetail, Page, PrivacyRequest, PrivacyRequestStatus, PrivacyRequestType, Product, Review, StockMovement, StoreInfo, User, UserRole } from '../types/api'
+import { favoritesVersion } from '../utils/commerce'
 
 const API_URL = import.meta.env.VITE_API_URL || '/api/v1'
 const SESSION_KEY = 'vita-fortis-session'
@@ -10,6 +11,8 @@ const CSRF_TIMEOUT_MS = 90_000
 const SESSION_CHECK_TIMEOUT_MS = 30_000
 const RETRYABLE_STATUS = new Set([502, 503, 504])
 const publicCache = new Map<string, { expiresAt: number; promise: Promise<unknown> }>()
+const favoriteReads = new Map<string, Promise<Product[]>>()
+let favoriteSession = 0
 type CsrfToken = { headerName: string; token: string }
 let csrfTokenPromise: Promise<CsrfToken> | null = null
 
@@ -48,7 +51,25 @@ export const getSession = (): Session | null => {
     return session ? { ...session, user: normalizeUser(session.user) } : null
   } catch { return null }
 }
-export const setSession = (session: Session | null) => session ? sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)) : sessionStorage.removeItem(SESSION_KEY)
+export const setSession = (session: Session | null) => {
+  if (!session || getSession()?.user.id !== session.user.id) {
+    favoriteSession++
+    favoriteReads.clear()
+  }
+  if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  else sessionStorage.removeItem(SESSION_KEY)
+}
+
+// Coalesce only concurrent reads. Settled results are never cached across navigations.
+const readFavorites = (userId: number) => {
+  const key = `${favoriteSession}:${userId}:${favoritesVersion(userId)}`
+  const pending = favoriteReads.get(key)
+  if (pending) return pending
+  const promise = request<Product[]>(`/usuarios/${userId}/favoritos`, {}, true)
+    .finally(() => { if (favoriteReads.get(key) === promise) favoriteReads.delete(key) })
+  favoriteReads.set(key, promise)
+  return promise
+}
 
 const unavailable = 'A Vita Fortis está temporariamente indisponível. Tente novamente em instantes.'
 const networkFailure = 'Não foi possível conectar à Vita Fortis. Verifique sua conexão e tente novamente.'
@@ -216,7 +237,7 @@ export const api = {
   updateCommunicationConsent: (aceitaComunicacoes:boolean) => request<{aceitaComunicacoes:boolean}>('/privacidade/consentimento-comunicacoes',{method:'PUT',body:JSON.stringify({aceitaComunicacoes})},true),
   privacyRequests: () => request<PrivacyRequest[]>('/privacidade/solicitacoes',{},true),
   createPrivacyRequest: (body:{tipo:PrivacyRequestType;descricao:string}) => request<PrivacyRequest>('/privacidade/solicitacoes',{method:'POST',body:JSON.stringify(body)},true),
-  favorites: (userId: number) => request<Product[]>(`/usuarios/${userId}/favoritos`, {}, true),
+  favorites: readFavorites,
   homeFooter: () => request<import('../types/api').HomeFooter>('/home/rodape'),
   adminHomeFooter: () => request<import('../types/api').HomeFooter>('/admin/home/rodape', {}, true),
   updateHomeFooter: (footer: import('../types/api').HomeFooter) => request<import('../types/api').HomeFooter>('/admin/home/rodape', {method:'PUT',body:JSON.stringify(footer)}, true),
