@@ -12,6 +12,15 @@ import java.util.List;
 
 public interface ProdutoRepository extends JpaRepository<Produto,Long>, JpaSpecificationExecutor<Produto> {
 
+    interface EstoqueBaixoResumo {
+        Long getId(); String getCodigo(); String getNome(); Integer getQuantidade(); boolean getAtivo();
+    }
+    @Query("""
+            select p.id as id, p.codigo as codigo, p.nome as nome, p.quantidadeEstoque as quantidade, p.ativo as ativo
+            from Produto p where p.quantidadeEstoque <= :limite order by p.quantidadeEstoque, p.id
+            """)
+    List<EstoqueBaixoResumo> consultarEstoqueBaixo(@org.springframework.data.repository.query.Param("limite") int limite);
+
     boolean existsByCodigoIgnoreCase(String codigo);
     boolean existsByCodigoIgnoreCaseAndIdNot(String codigo, Long id);
     Optional<Produto> findByCodigoIgnoreCase(String codigo);

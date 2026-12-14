@@ -77,10 +77,7 @@ public class CarrinhoService {
 
     //RECALCULO DOS TOTAIS
     protected void recalcularTotais(Carrinho carrinho) {
-        BigDecimal subtotal = carrinhoItemRepository.findAllByCarrinhoId(carrinho.getId()).stream()
-                .map(i -> i.getPrecoUnitario().multiply(BigDecimal.valueOf(i.getQuantidade())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal subtotal = calcularSubtotal(carrinho);
 
         carrinho.setSubtotal(subtotal);
 
@@ -140,9 +137,6 @@ public class CarrinhoService {
        });
        item.setQuantidade(totalDesejado);
        carrinhoItemRepository.save(item);
-
-       recalcularTotais(carrinho);
-       carrinhoRepository.save(carrinho);
 
        return resposta(carrinho);
     }
@@ -220,8 +214,6 @@ public class CarrinhoService {
             item.setQuantidade(qtd);
             carrinhoItemRepository.save(item);
         }
-        recalcularTotais(carrinho);
-        carrinhoRepository.save(carrinho);
         return resposta(carrinho);
     }
 
@@ -250,9 +242,6 @@ public class CarrinhoService {
             carrinhoItemRepository.save(item);
         }
 
-        recalcularTotais(carrinho);
-        carrinhoRepository.save(carrinho);
-
         return resposta(carrinho);
     }
 
@@ -272,8 +261,6 @@ public class CarrinhoService {
 
         carrinho.setCupomCodigo(cupom.getCodigo());
 
-        recalcularTotais(carrinho);
-        carrinhoRepository.save(carrinho);
         return resposta(carrinho);
     }
 
@@ -285,8 +272,6 @@ public class CarrinhoService {
         carrinho.setCupomCodigo(null);
         carrinho.setDescontos(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
 
-        recalcularTotais(carrinho);
-        carrinhoRepository.save(carrinho);
         return resposta(carrinho);
     }
 
@@ -371,7 +356,8 @@ public class CarrinhoService {
 
     /* ===== helpers CUPOM ===== */
     private BigDecimal calcularSubtotal(Carrinho carrinho) {
-        return carrinhoItemRepository.findAllByCarrinhoId(carrinho.getId()).stream()
+        // A coleção gerenciada já reflete inclusão, exclusão e preços reconciliados sob lock.
+        return carrinho.getItens().stream()
                 .map(i -> i.getPrecoUnitario().multiply(BigDecimal.valueOf(i.getQuantidade())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);

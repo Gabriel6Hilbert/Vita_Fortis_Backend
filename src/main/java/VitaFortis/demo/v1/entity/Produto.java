@@ -12,6 +12,7 @@ import java.util.Set;
 @Getter
 @Setter
 @Entity
+@org.hibernate.annotations.BatchSize(size = 100)
 @Table(name = "PRODUTO", indexes = {
         @Index(name = "IX_PRODUTO_NOME", columnList = "NOME"),
         @Index(name = "IX_PRODUTO_CODIGO", columnList = "CODIGO", unique = true)

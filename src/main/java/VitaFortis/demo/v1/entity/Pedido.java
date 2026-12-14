@@ -55,6 +55,7 @@ public class Pedido {
     private BigDecimal frete = BigDecimal.ZERO;
 
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @org.hibernate.annotations.BatchSize(size = 100)
     @OrderBy("id ASC")
     private List<ItemCompra> items;
 
@@ -121,6 +122,7 @@ public class Pedido {
     private int legadoPontosGerados;
 
     @OneToMany(mappedBy="pedido", cascade=CascadeType.ALL, orphanRemoval=true, fetch=FetchType.LAZY)
+    @org.hibernate.annotations.BatchSize(size = 100)
     @OrderBy("data ASC") private Set<HistoricoStatusPedido> historicoStatus = new LinkedHashSet<>();
 
     @PrePersist @PreUpdate

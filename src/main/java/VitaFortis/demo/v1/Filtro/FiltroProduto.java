@@ -30,13 +30,13 @@ public final class FiltroProduto {
     }
 
     public static Sort buildSort(ProdutoOrdenacao ord) {
-        if (ord == null) return Sort.by(Sort.Order.asc("nome").ignoreCase());
+        if (ord == null) return Sort.by(Sort.Order.asc("nome").ignoreCase(), Sort.Order.asc("id"));
         switch (ord) {
-            case NOME_ASC:   return Sort.by(Sort.Order.asc("nome").ignoreCase());
-            case NOME_DESC:  return Sort.by(Sort.Order.desc("nome").ignoreCase());
+            case NOME_ASC:   return Sort.by(Sort.Order.asc("nome").ignoreCase(), Sort.Order.asc("id"));
+            case NOME_DESC:  return Sort.by(Sort.Order.desc("nome").ignoreCase(), Sort.Order.asc("id"));
             // A expressão de preço final é aplicada na Specification antes da paginação.
             case PRECO_ASC, PRECO_DESC: return Sort.unsorted();
-            default:         return Sort.by(Sort.Order.asc("nome").ignoreCase());
+            default:         return Sort.by(Sort.Order.asc("nome").ignoreCase(), Sort.Order.asc("id"));
         }
     }
 
@@ -48,7 +48,7 @@ public final class FiltroProduto {
     }
 
     public static Sort buildSort(ProdutoFiltroDto f) {
-        if (Boolean.TRUE.equals(f.getMaisVendidos())) return Sort.by(Sort.Order.desc("totalVendido"), Sort.Order.asc("nome"));
+        if (Boolean.TRUE.equals(f.getMaisVendidos())) return Sort.by(Sort.Order.desc("totalVendido"), Sort.Order.asc("nome"), Sort.Order.asc("id"));
         return buildSort(f.getOrdenacao());
     }
 

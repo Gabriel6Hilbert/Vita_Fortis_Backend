@@ -60,13 +60,14 @@ class RelatoriosFiltrosTest {
     }
     @Test void metricasUsamPeriodoFechadoEPagamentoAprovado() {
         when(usuarios.findByEmail("admin")).thenReturn(Optional.of(usuario(9,TipoUsuario.ADMIN)));
-        periodoPedidos(List.of(pedido(1,StatusPagamento.APROVADO),pedido(2,StatusPagamento.PENDENTE),pedido(3,StatusPagamento.ESTORNADO)));
-        var baixo=new Produto();baixo.setId(1L);baixo.setQuantidadeEstoque(0);baixo.setNome("Sem estoque");
-        var alto=new Produto();alto.setId(2L);alto.setQuantidadeEstoque(6);
-        when(produtos.findAll()).thenReturn(List.of(alto,baixo));
+        when(pedidos.consultarMetricas(dia.atStartOfDay(),dia.atTime(LocalTime.MAX),StatusPagamento.APROVADO))
+                .thenReturn(List.of(new VitaFortis.demo.v1.dto.MetricaPedidoDto(1L,dia.atTime(12,0),new BigDecimal("100"),StatusCompra.PENDENTE,FormaRecebimento.ENTREGA,1L,"Pessoa 1")));
+        when(pedidos.somarFaturamento(dia.minusDays(1).atStartOfDay(),dia.minusDays(1).atTime(LocalTime.MAX),StatusPagamento.APROVADO)).thenReturn(BigDecimal.ZERO);
+        var baixo=mock(ProdutoRepository.EstoqueBaixoResumo.class);when(baixo.getId()).thenReturn(1L);when(baixo.getQuantidade()).thenReturn(0);when(baixo.getNome()).thenReturn("Sem estoque");
+        when(produtos.consultarEstoqueBaixo(5)).thenReturn(List.of(baixo));
         var result=new MetricasService(pedidos,usuarios,produtos).obter(dia,dia,"admin");
         assertEquals(0,new BigDecimal("100").compareTo(result.faturamento()));assertEquals(1,result.pedidos());assertEquals(1,result.estoqueBaixo().size());
-        verify(pedidos).findByDataPedidoBetween(dia.atStartOfDay(),dia.atTime(LocalTime.MAX));
-        verify(pedidos).findByDataPedidoBetween(dia.minusDays(1).atStartOfDay(),dia.minusDays(1).atTime(LocalTime.MAX));
+        verify(pedidos).consultarMetricas(dia.atStartOfDay(),dia.atTime(LocalTime.MAX),StatusPagamento.APROVADO);
+        verify(pedidos).somarFaturamento(dia.minusDays(1).atStartOfDay(),dia.minusDays(1).atTime(LocalTime.MAX),StatusPagamento.APROVADO);
     }
 }
